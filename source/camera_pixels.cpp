@@ -13,9 +13,10 @@ bool cameraPreview(const std::uint16_t* source,std::size_t count,unsigned w,unsi
     for(unsigned y=0;y<CameraViewHeight;++y){
         unsigned sy=CameraTexHeight-1-y;
         unsigned row=(sy/8)*(CameraTexWidth/8)*64;
+        const auto srcRow=std::size_t(cameraSourceRow(h,y*step))*w;
         for(unsigned x=0;x<CameraViewWidth;++x){
             unsigned dst=row+(x/8)*64+morton(x,sy);
-            tiled[dst]=source[y*step*w+x*step];
+            tiled[dst]=source[srcRow+x*step];
         }
     }
     return true;

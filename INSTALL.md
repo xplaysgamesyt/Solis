@@ -1,4 +1,4 @@
-# Install and test Solis 1.0
+# Install and test Solis 1.0.1
 
 This is a user-space application for an existing compatible Luma3DS setup.
 It does not replace Nintendo HOME Menu, boot9strap or Luma3DS. It never needs a
@@ -15,5 +15,6 @@ Solis.3dsx to start. Existing system safety controls stay in place.
    crashes or cannot open, keep the stock menu and send the error message.
 
 Target: original and New 3DS family running a compatible Luma environment.
-Native compile and hardware compatibility are not yet confirmed.
+Solis 1.0.0 compiled and ran on the user’s original 2DS. Native compile and
+physical camera orientation for 1.0.1 still require verification.
 Do not install this package as a system title, and do not replace boot files.

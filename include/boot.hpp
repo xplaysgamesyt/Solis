@@ -1,7 +1,6 @@
 #pragma once
 #include <3ds.h>
 namespace ultra {
-void drawBootSplash();
 bool startBootLog();
 void bootLog(const char* stage);
 void bootPending(const char* stage); // log ordinary operations only

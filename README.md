@@ -2,8 +2,8 @@
 
 **A lightweight, native dual-screen launcher for Nintendo 2DS and 3DS.**
 
-Solis **1.0.0 — Installed Launcher** starts the public release version
-series again, retaining the 1.7.0 Network & Controls code. It uses C++17,
+Solis **1.0.1 — Camera & Direct Home** is a small update to the
+1.0.0 installed launcher, which retains the 1.7.0 Network & Controls code. It uses C++17,
 devkitARM, libctru and Citro2D for the original 2DS and the rest of the
 3DS family. The default build is a stand-alone **CIA application** for
 Nintendo HOME Menu. It does not rely on a Solis.3dsx file or install
@@ -35,7 +35,7 @@ system font is the safe default.*
   MP4, local last-movie resume bookmark with an opt-out.
 - **Music**: MP3 and PCM WAV, playback modes and supported ID3 metadata.
 - **Camera and Photos**: native front/rear viewfinder, alternating DMA buffers, automatic recovery, JPEG still capture,
-  optional grid/timer, local photo gallery. QVGA (320×240) is the default for reliability; VGA is an alternate configuration. Device validation remains required.
+  corrected vertical orientation for preview and new photos, optional grid/timer, local photo gallery. QVGA (320×240) is the default for reliability; VGA is an alternate configuration. Device validation remains required.
 - Local file manager, read-only save export, offline homebrew catalog, emulator
   handoff, timer, diagnostics and conservative recovery tools.
 
@@ -55,8 +55,9 @@ Solis explicitly uses standard 2D 400×240 / 320×240 rendering on every
 model and does not request stereoscopic, wide-screen or New-model clock boost
 modes. Settings > About and Tools > Diagnostics report the console model if
 the ordinary configuration service is available. Model detection is not
-required for startup. Native builds and real hardware tests remain pending
-for this update; the list above describes targets, not a verified matrix.
+required for startup. Native builds and real hardware tests remain pending for 1.0.1;
+1.0.0 compiled and ran on a user's original 2DS. The list above describes
+targets, not a verified matrix.
 Solis is an ordinary installed application for an existing compatible Luma3DS
 environment, not a firmware installer.
 
@@ -112,7 +113,7 @@ diagnostic is displayed instead of endlessly restarting. Photos use only
 completed buffers, saved at the current camera resolution.
 
 If startup is still slow, note whether Home is already visible or both
-screens remain at the splash, and attach `SD:/solis/boot.log`. It includes the
+screens remain blank before Home, and attach `SD:/solis/boot.log`. It includes the
 time from Solis's application entry to the first Home frame and background
 SD-read duration when those operations finish. It cannot measure time spent
 in the launch environment before Solis is entered. No physical timing or actual
@@ -228,7 +229,7 @@ make recovery    # native recovery build
 See [architecture](ARCHITECTURE.md), [contributing](CONTRIBUTING.md) and
 [release checklist](RELEASING.md). GitHub Actions definitions cover host
 regression tests, a manual native build and an automated CIA build on
-devkitPro's official container. The native workflows have not yet been run in GitHub.
+devkitPro's official container. The 1.0.0 installed build succeeded in the user's GitHub workflow; 1.0.1 is pending.
 
 **Release status:** Source release candidate. Host lite regression tests pass;
 native ARM compilation, physical display/audio/camera behavior and real-device

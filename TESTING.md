@@ -265,8 +265,8 @@ No actual font appearance or 3DSX binary has been verified here.
   native hardware screenshots.
 
 ## Recommended original 2DS test
-1. Keep RC2 separately before installing. Open Solis 1.0. Check CPU logo,
-   GPU splash, readable System-font Home and centered buttons. Appearance >
+1. Keep RC2 separately before installing. Open Solis 1.0.1. Check direct System-font Home without a software splash,
+   and centered buttons. Native system launch animation may still appear. Appearance >
    Typeface shows a separate DM Sans preview; only accept if upright. Test
    cancellation, acceptance, relaunch, SELECT+X and hold X at launch. Hold Y
    for temporary safe Home. If needed, put 0 in SD:/solis/font-rc2.txt.

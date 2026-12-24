@@ -1,6 +1,6 @@
-# Solis performance design (1.0.0 installed launcher)
+# Solis performance design (1.0.1 installed launcher)
 
-The CPU splash is independent of Citro3D/Citro2D. The first GPU frame is
+Solis no longer draws a separate software splash. The first GPU frame is
 Home drawn with safe defaults and the System font. The input loop begins
 without waiting for a single startup SD preferences or battery request.
 A low-priority one-shot job rotates the boot log, reads recovery flags and

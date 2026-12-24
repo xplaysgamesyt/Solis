@@ -44,9 +44,9 @@ Do not commit generated native binaries.
 
 ## Publish the release
 
-On the GitHub Releases page, draft a release tagged `v1.0.0`.
-Use the title **Solis 1.0.0 — Installed Launcher**. Include the
-1.0.0 changelog, any device test findings and known limitations.
+On the GitHub Releases page, draft a release tagged `v1.0.1`.
+Use the title **Solis 1.0.1 — Camera & Direct Home**. Include the
+1.0.1 changelog, any device test findings and known limitations.
 Select the pre-release checkbox until verified. GitHub provides source
 archives automatically. Attach only the compiled, tested .cia (and optional .3dsx) and applicable
 license notices if you are ready to distribute them.

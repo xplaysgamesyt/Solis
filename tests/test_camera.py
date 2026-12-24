@@ -24,4 +24,6 @@ assert "svcClearEvent(errorEvent)" in native and "RetryLimit=3" in native
 assert "camera.open(s.front,quality==1,s.stop)" in native and "reopen<2" in native
 assert "CameraNotice::Recovering" in native and "CameraNotice::Recovering" in ui
 assert "Retrying camera..." in ui
+assert 'cameraSourceRow(h,y*step)' in Path("source/camera_pixels.cpp").read_text()
+assert 'cameraSourceRow(h,c.next_scanline)' in photo
 print("PASS: explicit camera entry/shutter, bounded frame queue, sleep/exit stop, JPEG temp/publish and gallery integration")

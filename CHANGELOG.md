@@ -1,5 +1,17 @@
 # Solis release notes
 
+## 1.0.1 — Camera & Direct Home
+
+- Correct vertical camera orientation in the viewfinder and newly saved JPEGs,
+  at both QVGA and VGA. No additional DMA transfers or changes to the camera
+  recovery logic.
+- Remove the Solis software splash and its two VBlank waits. The first
+  application-rendered screen is Home; native system launch UI and recovery
+  controls remain unchanged.
+- Retain the 1.0.0 build fix for the battery diagnostics controls.
+- 1.0.0 was reported running smoothly on an original 2DS. The new camera pixel
+  and startup changes pass portable checks; rebuild and verify on hardware.
+
 ## 1.0.0 — Installed Launcher (public version series reset)
 
 - Default CIA build directly from Solis ELF and SMDH; no Solis.3dsx dependency.

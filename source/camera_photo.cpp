@@ -29,7 +29,7 @@ bool writeJpeg(FILE* file,const std::uint16_t* pixels,unsigned w,unsigned h){
     jpeg_set_defaults(&c);jpeg_set_quality(&c,90,TRUE);
     jpeg_start_compress(&c,TRUE);
     while(c.next_scanline<c.image_height){
-        cameraRgbRow(pixels+std::size_t(c.next_scanline)*w,w,row.data());
+        cameraRgbRow(pixels+std::size_t(cameraSourceRow(h,c.next_scanline))*w,w,row.data());
         JSAMPROW scan=row.data();
         if(jpeg_write_scanlines(&c,&scan,1)!=1){jpeg_destroy_compress(&c);return false;}
     }

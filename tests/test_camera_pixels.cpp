@@ -13,12 +13,16 @@ int main(){
     for(unsigned w:{320u,640u}){
         unsigned h=w*3/4,step=w/320;
         std::vector<std::uint16_t> src(w*h,0x07e0);
-        src[0]=0xf800;src[319*step]=0x001f;
-        src[239*step*w]=0xffff;src[239*step*w+319*step]=0xffe0;
+        // Asymmetric corners of the sampled sensor rows. The new
+        // preview must flip top/bottom but never exchange left/right.
+        src[(step-1)*w]=0xf800;src[(step-1)*w+319*step]=0x001f;
+        src[(h-1)*w]=0xffff;src[(h-1)*w+319*step]=0xffe0;
+        assert(cameraSourceRow(h,0)==h-1);
+        assert(cameraSourceRow(h,h-1)==0);
         assert(cameraPreview(src.data(),src.size(),w,h,dst));
         assert(dst.size()==CameraTexPixels);
-        assert(dst[addr(0,0)]==0xf800&&dst[addr(319,0)]==0x001f);
-        assert(dst[addr(0,239)]==0xffff&&dst[addr(319,239)]==0xffe0);
+        assert(dst[addr(0,0)]==0xffff&&dst[addr(319,0)]==0xffe0);
+        assert(dst[addr(0,239)]==0xf800&&dst[addr(319,239)]==0x001f);
         assert(dst[addr(150,160)]==0x07e0);
         assert(!cameraPreview(src.data(),src.size()-1,w,h,dst)&&dst.empty());
     }

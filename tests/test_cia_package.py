@@ -14,7 +14,10 @@ spec = importlib.util.spec_from_file_location("build_cia", ROOT/"tools/build_cia
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
-def mock_cia(title=mod.TITLE_ID, version=1024, count=1):
+v = mod.version(ROOT)
+encoded_version = v[0] << 10 | v[1] << 4 | v[2]
+
+def mock_cia(title=mod.TITLE_ID, version=encoded_version, count=1):
     hs, cert, ticket, tmd, meta, content = 0x2020, 0x40, 0x40, 0x140+0x9C4+0x30, 0, 0x400
     tmd_off = mod.aligned(mod.aligned(mod.aligned(hs) + cert) + ticket)
     content_off = mod.aligned(tmd_off+tmd)
@@ -33,7 +36,7 @@ def rejects(call):
         return
     raise AssertionError("Expected validation refusal")
 
-assert mod.version(ROOT)==(1,0,0)
+assert v[0] == 1
 mod.validate_identity(ROOT)
 with tempfile.TemporaryDirectory() as td:
     r=Path(td)
@@ -46,13 +49,13 @@ with tempfile.TemporaryDirectory() as td:
     (r/"Solis.smdh").write_bytes(b"SMDH"+bytes(0x36C0-4))
     mod.validate_inputs(r)
     fake=r/"candidate.cia"
-    fake.write_bytes(mock_cia());assert mod.verify_cia(fake,(1,0,0))==len(mock_cia())
+    fake.write_bytes(mock_cia());assert mod.verify_cia(fake,v)==len(mock_cia())
     for bad in (mock_cia(0x0004001000020000),mock_cia(version=0),mock_cia(count=2),mock_cia()[:-1],b"bad"):
-        fake.write_bytes(bad);rejects(lambda:mod.verify_cia(fake,(1,0,0)))
+        fake.write_bytes(bad);rejects(lambda:mod.verify_cia(fake,v))
     # Fake executable tools assert the wrapper passes only this project's files.
     banner=r/"mock-banner";maker=r/"mock-maker"
     banner.write_text("#!"+sys.executable+"\nimport sys,pathlib,wave\na=sys.argv; assert a[1]=='makebanner'\nwith wave.open(a[a.index('-a')+1],'rb') as f: assert not any(f.readframes(f.getnframes()))\npathlib.Path(a[a.index('-o')+1]).write_bytes(b'CBMD'+bytes(256))\n")
-    maker.write_text("#!"+sys.executable+"\nimport sys,pathlib\na=sys.argv; assert a[a.index('-f')+1]=='cia' and a[a.index('-target')+1]=='t'\nassert a[a.index('-elf')+1].endswith('Solis.elf') and a[a.index('-icon')+1].endswith('Solis.smdh')\nassert a[a.index('-major')+1]=='1' and a[a.index('-minor')+1]=='0' and a[a.index('-micro')+1]=='0'\npathlib.Path(a[a.index('-o')+1]).write_bytes("+repr(mock_cia())+")\n")
+    maker.write_text("#!"+sys.executable+"\nimport sys,pathlib\na=sys.argv; assert a[a.index('-f')+1]=='cia' and a[a.index('-target')+1]=='t'\nassert a[a.index('-elf')+1].endswith('Solis.elf') and a[a.index('-icon')+1].endswith('Solis.smdh')\nassert tuple(int(a[a.index(flag)+1]) for flag in ('-major','-minor','-micro'))=="+repr(v)+"\npathlib.Path(a[a.index('-o')+1]).write_bytes("+repr(mock_cia())+")\n")
     banner.chmod(0o755);maker.chmod(0o755)
     output=mod.build(r,str(maker),str(banner))
     assert output.name=="Solis.cia" and output.read_bytes()==mock_cia()

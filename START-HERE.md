@@ -1,5 +1,15 @@
-# Solis 1.0 — Easy build
+# Solis 1.0.1 — Camera & Direct Home
 Build the installed launcher without compiling on your Mac.
+
+## Updating your existing Solis repository
+If you already built the CIA, use GitHub Desktop > Repository > Show in Finder.
+Extract the new full project and copy **its contents** into the existing
+repository folder, including hidden files (Finder Command + Shift + period).
+Replace existing project files when asked. Do not copy or delete the existing
+.git directory. Commit to main, then Push origin; the build should start
+automatically. Download Solis-1.0-CIA from the successful new Actions run and
+install the new application version over the Solis 1.0.0 title. Confirm the
+title ID is unchanged: 000400000F5A7100.
 
 ## Option A: GitHub Desktop (recommended if Terminal is difficult)
 1. Unzip the complete project.
@@ -56,7 +66,7 @@ Open the red run, then its first failed step. Copy the actual error line
 Do not install the intermediate native inputs.
 
 ## Important
-This is a build automation update, not a fully tested replacement HOME Menu.
+This is a camera and startup patch, not a fully tested replacement HOME Menu.
 The existing Solis C++ features remain intact. No firmware or system title
 is overwritten. You still start Solis by selecting its own HOME icon.
 The CI script and package structure checks were tested locally with mock

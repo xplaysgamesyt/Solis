@@ -1752,7 +1752,8 @@ class App {
         volume_.setHardware(!volume_.hardware());invalidateVolumeRead();applyMediaGain();
         bool saved=saveInt(VolumeSyncFile,volume_.hardware()?1:0);
         message_=volume_.hardware()?"Console slider mode.":"Manual software trim.";
-        if(!saved)message_+=" SD save failed.";dirty_=true;
+        if(!saved)message_+=" SD save failed.";
+        dirty_=true;
     }
     void changeVolume(int v){
         if(!preferencesReady())return;
@@ -1965,7 +1966,7 @@ class App {
     }
     bool beginFrame(bool initial){
         if(!initial)return C3D_FrameBegin(C3D_FRAME_NONBLOCK);
-        // Initial render gets a bounded retry window. Retain the CPU splash if queue stays busy.
+        // Initial render gets a bounded retry window; no separate splash frame.
         for(int i=0;i<120;i++){if(C3D_FrameBegin(C3D_FRAME_NONBLOCK))return true;gspWaitForVBlank();}
         return false;
     }
@@ -2093,7 +2094,7 @@ public:
 }
 int main(){
     osTickCounterStart(&launchClock);
-    gfxInitDefault();gfxSet3D(false);gfxSetWide(false);ultra::drawBootSplash();
+    gfxInitDefault();gfxSet3D(false);gfxSetWide(false);
     hidScanInput();
     if(hidKeysHeld()&KEY_L){ultra::recoveryConsole("L held during startup");gfxExit();return 0;}
     bool forceSystemFont=(hidKeysHeld()&KEY_X)!=0;

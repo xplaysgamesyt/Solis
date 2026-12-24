@@ -14,7 +14,7 @@ assert "gspLcdInit()" not in run and "mcuHwcInit()" not in run and "refreshStora
 assert "mp4Texture_.init" not in run and "mediaTexture_.init" not in run
 assert 'serviceAvailable("mcu::HWC")' in s and 'serviceAvailable("gsp::Lcd")' in s
 assert 'srvIsServiceRegistered' in boot and 'render-pending-v11.txt' in boot
-assert 'if(hidKeysHeld()&KEY_L)' in s and 'drawBootSplash()' in s
+assert 'if(hidKeysHeld()&KEY_L)' in s and 'drawBootSplash' not in s+boot
 assert "exactBattery_.begin(readExactBattery)" in s and "exactBattery_.take(measured)" in s
 assert "if(!startupPending_&&!safeMode_&&statusTicks_>=2)" in s
 assert "ExactFile" not in s and "exactEnabled_" not in s
