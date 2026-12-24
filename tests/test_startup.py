@@ -58,9 +58,12 @@ assert "fopen(" not in icon and "fopen(" not in hero and "readJpegImage(" not in
 assert "pumpArtwork()" in run
 assert "readPreparedBackdrop(" not in hero
 pump=s.split("void pumpArtwork()",1)[1].split("void openViewer(",1)[0]
-assert pump.index("readPreparedBackdrop(")<pump.index("readJpegImage(")
+reader=s.split("static void readHero(",1)[1].split("void clearArtworkCache()",1)[0]
+assert reader.index("readPreparedBackdrop(")<reader.index("readJpegImage(")
+assert "heroJob_.begin(readHero,heroPending_" in pump
+assert "result.generation!=heroGeneration_" in s
 assert "installedWorker_.busy()" in pump and "navigationIdleMs_>=200" in pump
-assert "||lowPower_){completeHero()" in pump
+assert "if(lowPower_)return;" in pump
 games=s.split("void topGames()",1)[1].split("void topViewer()",1)[0]
 assert "coverPlacement(400,205,400,240)" in games
 assert "wideBackdropTexture_.draw(frame.x,frame.y,frame.w,frame.h)" in games
@@ -69,7 +72,7 @@ assert "homeThemeHit(x,y)){setTheme(!light_)" in s
 assert 'void status(const std::string& collection="")' in s
 assert "batterySections(battery_)" in s
 assert "saveLightTheme(ThemeFile,light_)" in s
-assert "void rounded(" in s and "tile(x+11,y,54,50" in s
+assert "void rounded(" in s and "rounded(x+8,y,60,51" in s
 assert "readJpegImage(" not in games and "readPreparedBackdrop(" not in games
 assert "sdmc:/3ds" in Path("source/catalog_scan.cpp").read_text()
 

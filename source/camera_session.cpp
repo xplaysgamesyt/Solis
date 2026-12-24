@@ -9,7 +9,7 @@
 namespace ultra {
 struct CameraSession::State {
     std::atomic<bool> stop{false},done{false},shot{false};
-    bool front=false;
+    bool front=false,preferVga=true;
     ScanMailbox<CameraFrame,3> frames;
     ScanMailbox<CameraNotice,8> notices;
 };
@@ -154,14 +154,13 @@ void CameraSession::worker(void* data){
         notice(CameraNotice::Failed,"Camera service unavailable in this launcher.");
         s.done.store(true,std::memory_order_release);return;
     }
-    // QVGA uses one quarter of VGA's DMA bandwidth and memory. Prefer it
-    // for stable viewfinder/capture on the original 2DS; try VGA as an
-    // alternate configuration if repeated QVGA setup/recovery fails.
+    // Prefer full-resolution 640x480 when requested. Fall back to the
+    // other resolution after bounded recovery. QVGA is the fast mode.
     bool ready=false;
     for(unsigned quality=0;quality<2&&!cancelled();++quality){
         for(unsigned reopen=0;reopen<2&&!cancelled();++reopen){
             camera.error.clear();
-            if(!camera.open(s.front,quality==1,s.stop)||cancelled()||!camera.arm()){
+            if(!camera.open(s.front,s.preferVga?(quality==0):(quality==1),s.stop)||cancelled()||!camera.arm()){
                 camera.close();continue;
             }
             bool reported=false;
@@ -220,11 +219,11 @@ void CameraSession::worker(void* data){
     camera.close();
     s.done.store(true,std::memory_order_release);
 }
-bool CameraSession::begin(bool front){
+bool CameraSession::begin(bool front,bool preferVga){
     if(thread_)return false;
     state_=new(std::nothrow) State;
     if(!state_)return false;
-    state_->front=front;
+    state_->front=front;state_->preferVga=preferVga;
     thread_=threadCreate(worker,state_,64*1024,0x33,-2,false);
     if(!thread_){delete state_;state_=nullptr;return false;}
     return true;

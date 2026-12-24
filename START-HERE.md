@@ -1,4 +1,4 @@
-# Solis 1.0.1 — Camera & Direct Home
+# Solis 1.1.0 — Focus
 Build the installed launcher without compiling on your Mac.
 
 ## Updating your existing Solis repository
@@ -7,8 +7,8 @@ Extract the new full project and copy **its contents** into the existing
 repository folder, including hidden files (Finder Command + Shift + period).
 Replace existing project files when asked. Do not copy or delete the existing
 .git directory. Commit to main, then Push origin; the build should start
-automatically. Download Solis-1.0-CIA from the successful new Actions run and
-install the new application version over the Solis 1.0.0 title. Confirm the
+automatically. Download Solis-1.1-CIA from the successful new Actions run and
+install the new application version over the existing Solis title. Confirm the
 title ID is unchanged: 000400000F5A7100.
 
 ## Option A: GitHub Desktop (recommended if Terminal is difficult)
@@ -23,14 +23,14 @@ title ID is unchanged: 000400000F5A7100.
    repository to your account, keeping it private for now.
 5. On GitHub, open the repository's Actions tab, choose Build Solis CIA, and
    watch the run. When it turns green, open the run summary and download
-   Solis-1.0-CIA from Artifacts.
+   Solis-1.1-CIA from Artifacts.
 6. Extract that artifact and follow INSTALL.md.
 
 ## Option B: Terminal and GitHub
 1. Unzip the complete project.
 2. Create an empty private GitHub repository called Solis. Do not add a README,
    .gitignore or license; these files already exist in this project.
-3. In Terminal, navigate into the extracted Solis-1.0-EasyBuild folder
+3. In Terminal, navigate into the extracted Solis-1.1.0 folder
    (type `cd ` then drag the folder from Finder onto Terminal, then Enter).
 4. Run the following commands. Replace YOUR_USERNAME with your GitHub account
    name. If Git asks you to sign in, use its normal authentication flow.
@@ -38,7 +38,7 @@ title ID is unchanged: 000400000F5A7100.
    ```sh
    git init -b main
    git add .
-   git commit -m "Solis 1.0"
+   git commit -m "Solis 1.1"
    git remote add origin https://github.com/YOUR_USERNAME/Solis.git
    git push -u origin main
    ```
@@ -51,7 +51,7 @@ title ID is unchanged: 000400000F5A7100.
    automatically on a push to main or master. You can also use Run workflow
    on that page.
 6. When the run turns green, open its summary and download the artifact
-   named **Solis-1.0-CIA**. Extract it to get Solis.cia. Use the included
+   named **Solis-1.1-CIA**. Extract it to get Solis.cia. Use the included
    INSTALL.md to install it on the SD card.
 
 The build uses the official devkitPro Linux image and upstream MakeROM and
@@ -66,7 +66,7 @@ Open the red run, then its first failed step. Copy the actual error line
 Do not install the intermediate native inputs.
 
 ## Important
-This is a camera and startup patch, not a fully tested replacement HOME Menu.
+This is a visual and media update, not a fully tested replacement HOME Menu.
 The existing Solis C++ features remain intact. No firmware or system title
 is overwritten. You still start Solis by selecting its own HOME icon.
 The CI script and package structure checks were tested locally with mock

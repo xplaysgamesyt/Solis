@@ -65,22 +65,32 @@ void onJpegMessage(j_common_ptr c,int level){if(level<0)onJpegError(c);}
 bool decodeJpeg(const U8* data,std::size_t size,unsigned w,unsigned h,std::vector<U8>& out){
     // All nontrivial C++ objects are constructed before setjmp. libjpeg errors
     // return here without terminating the 2DS process.
-    if(size<4||data[0]!=0xff||data[1]!=0xd8||!w||!h||w>Mp4Width||h>Mp4Height)return false;
-    out.assign(Mp4TextureBytes,0);
+    if(size<4||data[0]!=0xff||data[1]!=0xd8||!mp4Dimensions(w,h))return false;
+    bool sharp=mp4Sharp(w,h);
+    unsigned canvasW=sharp?Mp4SharpWidth:Mp4Width,canvasH=sharp?Mp4SharpHeight:Mp4Height;
+    out.assign(sharp?Mp4SharpTextureBytes:Mp4TextureBytes,0);
     static std::array<U32,Mp4Width*Mp4Height> mapping{};
     static const bool mapped=[](){for(unsigned y=0;y<Mp4Height;y++)for(unsigned x=0;x<Mp4Width;x++)mapping[y*Mp4Width+x]=static_cast<U32>(2*tiledIndex(x,Mp4TexHeight-1-y,Mp4TexWidth));return true;}();
     (void)mapped;
+    // The high-quality lookup is initialized only on the first sharp frame.
+    static std::vector<U32> sharpMapping;
+    if(sharp&&sharpMapping.empty()){
+        sharpMapping.resize(Mp4SharpWidth*Mp4SharpHeight);
+        for(unsigned y=0;y<Mp4SharpHeight;y++)for(unsigned x=0;x<Mp4SharpWidth;x++)
+            sharpMapping[y*Mp4SharpWidth+x]=static_cast<U32>(2*tiledIndex(x,Mp4SharpTexHeight-1-y,Mp4SharpTexWidth));
+    }
+    const U32* lookup=sharp?sharpMapping.data():mapping.data();
     auto ctx=std::make_unique<jpeg_decompress_struct>();auto error=std::make_unique<JpegError>();
-    auto& c=*ctx;auto& err=*error;std::array<JSAMPLE,Mp4Width*3> row{};volatile bool created=false;
+    auto& c=*ctx;auto& err=*error;std::array<JSAMPLE,Mp4SharpWidth*3> row{};volatile bool created=false;
     c.err=jpeg_std_error(&err.base);err.base.error_exit=onJpegError;err.base.emit_message=onJpegMessage;
     if(setjmp(err.jump)){if(created)jpeg_destroy_decompress(&c);return false;}
     jpeg_create_decompress(&c);created=true;jpeg_mem_src(&c,const_cast<U8*>(data),static_cast<unsigned long>(size));
     if(jpeg_read_header(&c,TRUE)!=JPEG_HEADER_OK||c.image_width!=w||c.image_height!=h||c.progressive_mode){jpeg_destroy_decompress(&c);return false;}
     c.out_color_space=JCS_RGB;c.dct_method=JDCT_IFAST;c.do_fancy_upsampling=FALSE;c.do_block_smoothing=FALSE;
     if(!jpeg_start_decompress(&c)||c.output_width!=w||c.output_height!=h||c.output_components!=3){jpeg_destroy_decompress(&c);return false;}
-    unsigned ox=(Mp4Width-w)/2,oy=(Mp4Height-h)/2;
+    unsigned ox=(canvasW-w)/2,oy=(canvasH-h)/2;
     while(c.output_scanline<c.output_height){unsigned y=c.output_scanline;JSAMPROW ptr=row.data();if(jpeg_read_scanlines(&c,&ptr,1)!=1){jpeg_destroy_decompress(&c);return false;}
-        const U32* m=mapping.data()+(y+oy)*Mp4Width+ox;
+        const U32* m=lookup+(y+oy)*canvasW+ox;
         for(unsigned x=0;x<w;x++){unsigned i=x*3;unsigned pixel=((row[i]>>3)<<11)|((row[i+1]>>2)<<5)|(row[i+2]>>3);auto dst=m[x];out[dst]=pixel&255;out[dst+1]=pixel>>8;}
     }
     bool ok=jpeg_finish_decompress(&c)!=FALSE;jpeg_destroy_decompress(&c);return ok;
@@ -116,7 +126,7 @@ bool Mp4Reader::open(std::FILE* f,MovieHeader& info,std::string& error){
     std::size_t desc=8;Box entry;if(!nextBox(video.stsd,desc,entry)||!entry.full.has(32,4))return fail("Invalid video description.");
     if(entry.type!=code("mp4v")&&entry.type!=code("mjpg")&&entry.type!=code("jpeg"))return fail("H.264/HEVC unsupported. Use Mac MP4 preset.");
     width_=be16(entry.full.p+32);height_=be16(entry.full.p+34);
-    if(!width_||!height_||width_>Mp4Width||height_>Mp4Height)return fail("MP4 too large; convert to 256x144 on Mac.");
+    if(!mp4Dimensions(width_,height_))return fail("MP4 too large; convert to 400x224 or 256x144.");
     U32 count=video.stsz.u32(8),fixed=video.stsz.u32(4),delta=0;
     if(!count||count>MaxFrames||(!fixed&&!video.stsz.has(12,std::size_t(count)*4))||!duration(video,count,delta)||video.timescale%delta)return fail("Unsupported MP4 frame timing.");
     fps_=video.timescale/delta;if(!supportedMovieFps(fps_))return fail("Use constant 12/15/20/24/25/30 FPS.");

@@ -32,7 +32,7 @@ Do not commit generated native binaries.
 ## Verify the build
 
 - Check Actions > Host regression tests and Build Solis CIA.
-- Confirm both compile and package jobs complete. Download the Solis-1.0-CIA
+- Confirm both compile and package jobs complete. Download the Solis-1.1-CIA
   artifact from the successful run; it includes the CIA, checksum and notices.
 - The Native 3DS build workflow remains available manually for 3DSX and recovery
   builds; local CIA compilation is optional. See START-HERE.md.
@@ -44,9 +44,9 @@ Do not commit generated native binaries.
 
 ## Publish the release
 
-On the GitHub Releases page, draft a release tagged `v1.0.1`.
-Use the title **Solis 1.0.1 — Camera & Direct Home**. Include the
-1.0.1 changelog, any device test findings and known limitations.
+On the GitHub Releases page, draft a release tagged `v1.1.0`.
+Use the title **Solis 1.1.0 — Focus**. Include the
+1.1.0 changelog, any device test findings and known limitations.
 Select the pre-release checkbox until verified. GitHub provides source
 archives automatically. Attach only the compiled, tested .cia (and optional .3dsx) and applicable
 license notices if you are ready to distribute them.

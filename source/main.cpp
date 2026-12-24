@@ -437,9 +437,12 @@ class App {
     bool storageKnown_=false;
     std::uint64_t totalStorage_=0,freeStorage_=0;
     std::string search_,heroKey_;
-    struct HeroPixels {std::string key;std::vector<unsigned char> cover,backdrop;};
+    struct HeroPixels {std::string key,path;std::vector<unsigned char> cover,backdrop;bool legacyAspect=false;unsigned generation=0;};
     std::deque<HeroPixels> heroCache_;
-    HeroPixels heroPending_;std::string heroPendingPath_;int heroStage_=0;
+    HeroPixels heroPending_;
+    AsyncJob<HeroPixels> heroJob_;
+    unsigned heroGeneration_=0;
+    bool heroLegacyAspect_=false;
     struct ThumbPixels{std::string key;std::vector<std::uint16_t> pixels;};
     std::deque<ThumbPixels> thumbCache_;
     std::deque<std::pair<std::string,std::string>> thumbJobs_;
@@ -466,7 +469,7 @@ class App {
     u64 launchTarget_=0;u8 launchMedia_=0;
     std::string launchKey_;
     int viewer_=0; // 1 movie, 2 photo
-    GpuImage mediaTexture_,mp4Texture_;
+    GpuImage mediaTexture_,mp4Texture_,mp4SharpTexture_;
     unsigned viewerSecond_=0;
     MoviePlayer movie_;
     std::vector<unsigned char> photo_;
@@ -477,7 +480,7 @@ class App {
     WavPlayer audio_;
     CameraSession camera_;
     GpuImage cameraTexture_;
-    bool cameraOpen_=false,cameraStartPending_=false,cameraFront_=false,cameraGrid_=false;
+    bool cameraOpen_=false,cameraStartPending_=false,cameraFront_=false,cameraGrid_=false,cameraPreferVga_=true;
     bool cameraHaveFrame_=false,cameraImageDirty_=false,cameraSaving_=false,cameraRecovering_=true;
     int cameraDelay_=0;double cameraCountdown_=0;
     unsigned cameraWidth_=0,cameraHeight_=0;
@@ -987,58 +990,61 @@ class App {
         }
         dirty_=true;
     }
+    static void readHero(HeroPixels& out,const std::atomic<bool>& stop){
+        // Read only user-supplied local images named by an installed title ID.
+        if(stop.load()||out.path.size()!=16||out.path.find_first_not_of("0123456789ABCDEFabcdef")!=std::string::npos)return;
+        std::string base="sdmc:/solis/backdrops/"+out.path,error;
+        if(readPreparedBackdrop(base+".sib",out.backdrop)){out.legacyAspect=true;return;}
+        if(stop.load())return;
+        if(readJpegImage(base+".jpg",out.backdrop,error,400,240,BackdropWidth,BackdropHeight,true))return;
+        if(stop.load())return;
+        if(readJpegImage(base+".jpeg",out.backdrop,error,400,240,BackdropWidth,BackdropHeight,true))return;
+        if(stop.load())return;
+        readJpegImage("sdmc:/solis/covers/"+out.path+".jpg",out.cover,error);
+    }
     void clearArtworkCache(){
-        heroKey_.clear();heroCache_.clear();heroPending_={};heroPendingPath_.clear();heroStage_=0;
+        ++heroGeneration_;heroKey_.clear();heroCache_.clear();heroPending_={};
+        coverReady_=backdropReady_=wideBackdropReady_=false;
         thumbCache_.clear();thumbJobs_.clear();textureKeys_={};
     }
     void updateHero(const Entry& e){
         const auto key=gameKey(e);
         if(heroKey_==key)return;
-        coverReady_=backdropReady_=wideBackdropReady_=false;
+        coverReady_=backdropReady_=wideBackdropReady_=false;heroLegacyAspect_=false;
         heroKey_=key;
-        if(!artwork_||!e.titleId){heroPending_={};heroPendingPath_.clear();heroStage_=0;return;}
+        if(!artwork_||!e.titleId){heroPending_={};return;}
         auto found=std::find_if(heroCache_.begin(),heroCache_.end(),[&](const HeroPixels& cached){return cached.key==key;});
         if(found==heroCache_.end()){
-            // Schedule only. No SD reads or JPEG decoding in the render path.
-            if(heroPending_.key!=key){heroPending_={};heroPending_.key=key;heroPendingPath_=e.path;heroStage_=0;}
+            heroPending_={};heroPending_.key=key;heroPending_.path=e.path;heroPending_.generation=heroGeneration_;
             return;
         }
-        // Cancel any previous selection's queued read.
-        heroPending_={};heroPendingPath_.clear();heroStage_=0;
+        heroPending_={};
         HeroPixels cached=std::move(*found);heroCache_.erase(found);heroCache_.push_front(std::move(cached));
         const auto& data=heroCache_.front();
         if(data.backdrop.size()==BackdropBytes&&wideBackdropTexture_.init(BackdropWidth,BackdropHeight,BackdropWidth,BackdropHeight)){
-            wideBackdropTexture_.upload(data.backdrop.data());wideBackdropReady_=true;
-        }else if(data.backdrop.size()==ArtBytes&&backdropTexture_.init(ArtSize,ArtSize,ArtSize,ArtSize)){
-            backdropTexture_.upload(data.backdrop.data());backdropReady_=true;
+            wideBackdropTexture_.upload(data.backdrop.data());wideBackdropReady_=true;heroLegacyAspect_=data.legacyAspect;
         }else if(data.cover.size()==ArtBytes&&coverTexture_.init(ArtSize,ArtSize,ArtSize,ArtSize)){
             coverTexture_.upload(data.cover.data());coverReady_=true;
         }
     }
-    void completeHero(){
-        heroCache_.push_front(std::move(heroPending_));if(heroCache_.size()>2)heroCache_.pop_back();
-        heroPending_={};heroPendingPath_.clear();heroStage_=0;heroKey_.clear();topDirty_=true;
+    void serviceHero(){
+        HeroPixels result;
+        if(!heroJob_.take(result))return;
+        if(result.generation!=heroGeneration_)return;
+        if(heroPending_.key==result.key)heroPending_={};
+        // Old selections stay cached, but never replace the currently selected title.
+        if(heroKey_==result.key){heroKey_.clear();topDirty_=true;}
+        heroCache_.push_front(std::move(result));if(heroCache_.size()>2)heroCache_.pop_back();
     }
     void pumpArtwork(){
-        if(!artwork_||page_!=Page::Games||tools_||viewer_||fontTrial_||pendingScans_||installedWorker_.busy()||transfer_.active()||navigationIdleMs_<120)return;
+        if(!artwork_||page_!=Page::Games||tools_||viewer_||fontTrial_||transfer_.active()||navigationIdleMs_<120)return;
         if(audio_.active()&&!audio_.paused())return;
-        // The large upper-screen image takes priority over grid thumbnails.
-        // Prepared SIB1 textures require one bounded read, not JPEG decoding,
-        // and work even in the Fast performance profile.
-        if(!heroPending_.key.empty()&&navigationIdleMs_>=200){
-            if(gameEntries().empty()||gameKey(gameEntries()[gamesCursor_.selected])!=heroPending_.key){heroPending_={};heroPendingPath_.clear();heroStage_=0;return;}
-            std::string error;
-            if(heroStage_==0){
-                if(readPreparedBackdrop("sdmc:/solis/backdrops/"+heroPendingPath_+".sib",heroPending_.backdrop)||lowPower_){completeHero();return;}
-                heroStage_=1;return;
-            }
-            if(heroStage_==1){
-                if(readJpegImage("sdmc:/solis/backdrops/"+heroPendingPath_+".jpg",heroPending_.backdrop,error,400,205)){completeHero();return;}
-                heroStage_=2;return;
-            }
-            readJpegImage("sdmc:/solis/covers/"+heroPendingPath_+".jpg",heroPending_.cover,error);
-            completeHero();return;
+        if(!heroPending_.key.empty()&&navigationIdleMs_>=200&&!heroJob_.busy()){
+            if(gameEntries().empty()||gameKey(gameEntries()[gamesCursor_.selected])!=heroPending_.key){heroPending_={};return;}
+            if(heroJob_.begin(readHero,heroPending_,64*1024))heroPending_={};
+            return;
         }
+        if(pendingScans_||installedWorker_.busy()||heroJob_.busy())return;
         if(lowPower_)return;
         while(!thumbJobs_.empty()){
             auto job=std::move(thumbJobs_.front());thumbJobs_.pop_front();
@@ -1064,10 +1070,12 @@ class App {
     void openViewer(const Entry& e){
         auto ext=extension(e.path);
         bool mp4=mediaTab_==0&&(ext==".mp4"||ext==".m4v"),jpeg=mediaTab_==2&&(ext==".jpg"||ext==".jpeg");
-        if(!jpeg&&!(mp4?mp4Texture_.init(Mp4TexWidth,Mp4TexHeight,Mp4Width,Mp4Height):mediaTexture_.init(VideoWidth,VideoHeight,VideoWidth,VideoHeight))){message_="Not enough texture memory.";dirty_=true;return;}
+        if(!jpeg&&!mp4&&!mediaTexture_.init(VideoWidth,VideoHeight,VideoWidth,VideoHeight)){message_="Not enough texture memory.";dirty_=true;return;}
         if(mediaTab_==0){
             audio_.stop();musicIndex_=-1;movie_.setVolume(volume_.gain());
             if(!movie_.open(e.path,message_)){dirty_=true;return;}
+            if(mp4){bool ready=movie_.sharpMp4()?mp4SharpTexture_.init(Mp4SharpTexWidth,Mp4SharpTexHeight,Mp4SharpWidth,Mp4SharpHeight):mp4Texture_.init(Mp4TexWidth,Mp4TexHeight,Mp4Width,Mp4Height);
+                if(!ready){movie_.close();message_="Not enough movie texture memory.";dirty_=true;return;}}
             viewer_=1;movieBookmark_={};resumedMovie_=false;
             if(resumeEnabled_&&!safeMode_&&mp4&&movieIdentity(e.path,movieBookmark_)){
                 movieBookmark_.total=movie_.total();movieBookmark_.fps=movie_.fps();
@@ -1257,6 +1265,8 @@ class App {
         switch(action){
             case CameraAction::Back:closeCamera();break;
             case CameraAction::Grid:cameraGrid_=!cameraGrid_;break;
+            case CameraAction::Quality:
+                if(!cameraSaving_){cameraPreferVga_=!cameraPreferVga_;camera_.requestStop();cameraStartPending_=true;clearCameraPreview();cameraStatus_=cameraPreferVga_?"Opening 640x480":"Opening 320x240";}break;
             case CameraAction::Timer:
                 if(!cameraSaving_){cameraDelay_=cameraDelay_==0?3:cameraDelay_==3?10:0;cameraCountdown_=0;cameraStatus_=cameraHaveFrame_?"Ready to capture":cameraStatus_;}break;
             case CameraAction::Gallery:cameraGallery();break;
@@ -1270,6 +1280,7 @@ class App {
         if(down&KEY_B){cameraAction(CameraAction::Back);return;}
         if(down&KEY_X){cameraAction(CameraAction::Flip);return;}
         if(down&KEY_Y){cameraAction(CameraAction::Grid);return;}
+        if(down&KEY_DUP){cameraAction(CameraAction::Quality);return;}
         if(down&KEY_L){cameraAction(CameraAction::Timer);return;}
         if(down&KEY_SELECT){cameraAction(CameraAction::Gallery);return;}
         if(down&(KEY_A|KEY_R)){cameraAction(CameraAction::Shutter);return;}
@@ -1300,7 +1311,7 @@ class App {
         }
         if(cameraOpen_&&cameraStartPending_&&!camera_.busy()){
             cameraStartPending_=false;
-            if(!camera_.begin(cameraFront_))cameraStatus_="Could not start camera. Press A to retry.";
+            if(!camera_.begin(cameraFront_,cameraPreferVga_))cameraStatus_="Could not start camera. Press A to retry.";
             dirty_=true;
         }
         if(cameraOpen_&&cameraCountdown_>0){
@@ -1339,7 +1350,7 @@ class App {
         rounded(238,5,74,27,9,panel);centered(238,5,74,27,"B  Back",0.46f,ink);
         rect(12,36,296,1,p_.border);
         rounded(8,43,92,28,10,panel);centered(8,43,92,28,cameraGrid_?"Grid on":"Grid off",0.43f,cameraGrid_?p_.accent:ink);
-        centered(105,43,110,28,"PHOTO",0.48f,p_.accent);
+        rounded(105,43,110,28,10,panel);centered(105,43,110,28,cameraPreferVga_?"VGA 640x480":"Fast 320x240",0.41f,p_.accent,2.f);
         rounded(220,43,92,28,10,panel);centered(220,43,92,28,cameraDelay_?"Timer "+std::to_string(cameraDelay_)+"s":"Timer off",0.43f,ink);
         centered(10,78,300,21,cameraStatus_,0.43f,soft);
         rounded(18,111,72,56,12,panel);icon(6,43,118,22,ink,panel);centered(18,144,72,20,"Photos",0.44f,ink);
@@ -1349,30 +1360,24 @@ class App {
         circle(160,139,36,shutter);circle(160,139,32,bg);circle(160,139,27,shutter);
         if(cameraCountdown_>0){rounded(148,127,24,24,5,bg);}
         centered(100,181,120,22,cameraCountdown_>0?"Cancel timer":cameraSaving_?"Saving": "A / R  Shutter",0.43f,ink);
-        centered(8,208,304,22,"SELECT  Photos     X  Flip     Y  Grid     L  Timer",0.40f,soft);
+        centered(8,208,304,22,"X Flip   Y Grid   L Timer   Up Quality",0.40f,soft);
     }
     void topHome() {
         static constexpr const char* headings[]={"Games","Cinema","Music","Camera","Photos","Tools","Wi-Fi","Power"};
-        static constexpr const char* captions[]={"Installed games and homebrew","Your local movies","Your local music","Take photos with your console","Browse saved pictures","Files, backups and retro games","Connect to saved networks","Shut down your console"};
+        static constexpr const char* captions[]={"Your installed titles","Movies from your SD card","Local music library","Capture photos","Your photo library","Files, backups and more","Saved networks","Power options"};
         static constexpr int symbols[]={1,2,4,5,6,3,7,8};
         shellBackdrop();status();
-        rounded(12,44,376,122,12,p_.panel);
-        label(24,56,"Home",0.43f,p_.muted,230);
-        label(24,76,headings[home_],0.91f,p_.ink,256);
+        gradient(0,42,400,154,p_.bg,p_.hero,p_.bg,p_.bg);
+        circle(309,113,66,p_.raised);circle(309,113,57,p_.panel);
+        rounded(266,70,86,86,21,categoryColor(home_));
+        icon(symbols[home_],284,88,50,rgb(255,255,255),categoryColor(home_));
+        label(19,63,headings[home_],1.03f,p_.ink,238);
         std::string detail=captions[home_];
-        if(audio_.active()&&musicIndex_>=0&&musicIndex_<static_cast<int>(media_[1].entries.size())&&home_==2)
-            detail=musicTags_.title.empty()?media_[1].entries[musicIndex_].name:musicTags_.title;
-        label(24,112,detail,0.45f,p_.muted,242);
-        rounded(24,135,81,22,7,p_.accent);
-        centered(24,135,81,22,"A  Open",0.44f,p_.accentInk);
-        rounded(292,65,72,72,17,categoryColor(home_));
-        icon(symbols[home_],309,82,38,rgb(255,255,255),categoryColor(home_));
-        rounded(12,176,182,33,8,p_.panel);rounded(206,176,182,33,8,p_.panel);
-        label(22,181,"Favourites",0.44f,p_.muted,120);
-        centered(144,178,43,28,std::to_string(favorites_.size()),0.60f,p_.ink,1.f);
-        label(216,181,"Recent",0.44f,p_.muted,120);
-        centered(338,178,43,28,std::to_string(recent_.size()),0.60f,p_.ink,1.f);
-        label(12,219,startupPending_?"Reading saved settings in background":safeMode_?"Recovery: exit and reopen normally":!message_.empty()?message_:pendingScans_&1u?"Indexing in background  /  X Controls":"X  Controls     SELECT  Recent     START  Exit",0.40f,p_.muted,376);
+        if(audio_.active()&&musicIndex_>=0&&musicIndex_<static_cast<int>(media_[1].entries.size())&&home_==2)detail=musicTags_.title.empty()?media_[1].entries[musicIndex_].name:musicTags_.title;
+        label(20,113,detail,0.50f,p_.muted,230);
+        rounded(20,143,84,29,8,p_.accent);centered(20,143,84,29,"A  Open",0.49f,p_.accentInk);
+        if(home_==0)label(20,180,std::to_string(favorites_.size())+" favourites  /  "+std::to_string(recent_.size())+" recent",0.43f,p_.muted,255);
+        label(12,219,startupPending_?"Reading saved settings":safeMode_?"Recovery mode":!message_.empty()?message_:"SELECT  Recent     START  Exit",0.40f,p_.muted,376);
     }
     void drawGameIcon(const Entry& e,int slot,float x,float y,float size,u32 background) {
         auto& image=gameTextures_[slot];auto key=gameKey(e);
@@ -1410,36 +1415,39 @@ class App {
             return;
         }
         const auto& e=list[gamesCursor_.selected];updateHero(e);
-        // Use the entire upper screen, preserving the original 400:205
-        // artwork aspect. The surplus width is cropped by the render target.
-        const auto frame=coverPlacement(400,205,400,240);
-        if(wideBackdropReady_)wideBackdropTexture_.draw(frame.x,frame.y,frame.w,frame.h);
-        else if(backdropReady_)backdropTexture_.draw(frame.x,frame.y,frame.w,frame.h);
-        else {
+        // A selected title gets the entire upper screen, with compact
+        // overlay controls rather than a large UI card obscuring the art.
+        if(wideBackdropReady_){
+            if(heroLegacyAspect_){const auto frame=coverPlacement(400,205,400,240);wideBackdropTexture_.draw(frame.x,frame.y,frame.w,frame.h);}
+            else wideBackdropTexture_.draw(0,0,400,240);
+        }else{
+            // Original Solis cover treatment for titles without local art:
+            // a native icon on a neutral, title-specific accent background.
             shellBackdrop();
-            tile(139,44,122,122,false,13);
-            if(coverReady_)coverTexture_.draw(148,53,104,104);
-            else drawGameIcon(e,GridCount,148,53,104,p_.panel);
+            unsigned tint=static_cast<unsigned>(e.titleId^(e.titleId>>32));
+            u32 tintA=light_?rgb(216+(tint%20),222,232):rgb(24+(tint%32),38,56);
+            gradient(0,0,400,240,tintA,p_.bg,p_.hero,p_.bg);
+            circle(214,107,82,p_.panel);circle(214,107,74,p_.raised);
+            if(coverReady_)coverTexture_.draw(144,37,140,140);
+            else drawGameIcon(e,GridCount,148,41,132,p_.raised);
+            if(!coverReady_&&e.titleId)centered(10,177,380,15,"Artwork ID: "+e.path,0.38f,p_.muted,2.f);
         }
-        // Floating title tray replaces the large opaque black footer.
-        rounded(10,184,380,46,9,p_.panel);
-        const bool verified=titleVerified(e);
-        const bool canOpen=verified&&(e.titleId||homebrewLaunchContext());
-        label(21,187,uiText(e.name,70),0.66f,p_.ink,277);
-        std::string detail=message_.empty()?(pageScanning()?scanProgress()+" / "+std::to_string(verifiedTitles_.size())+" verified":
-            !verified?"Last seen / Not yet verified":e.titleId?(favorite(e)?"Favourite / ":"")+std::string("L/R  Pages"):(homebrewLaunchContext()?"3DSX  /  L/R Pages":"3DSX  /  Open in HBL")):message_;
-        label(21,210,detail,0.42f,p_.muted,220);
-        centered(241,207,54,18,std::to_string(gamesCursor_.selected+1)+"/"+std::to_string(list.size()),0.40f,p_.muted,1.f);
-        rounded(302,195,77,24,8,canOpen?p_.accent:p_.raised);
-        centered(302,195,77,24,canOpen?(launchPending_?"Confirm":"A  Open"):verified?"Use HBL":"Checking",0.44f,canOpen?p_.accentInk:p_.muted,2.f);
+        const bool verified=titleVerified(e),canOpen=verified&&(e.titleId||homebrewLaunchContext());
+        // Small, opaque plates keep type readable on light and dark imagery.
+        rounded(8,195,292,37,8,p_.panel);
+        label(16,196,uiText(e.name,70),0.60f,p_.ink,276);
+        std::string detail=message_.empty()?(!verified?"Not yet verified":e.titleId?(favorite(e)?"Favourite  /  L R pages":"L R  Pages"):(homebrewLaunchContext()?"Homebrew app":"Open in Homebrew Launcher")):message_;
+        label(16,215,detail,0.37f,p_.muted,276);
+        rounded(307,195,85,37,8,canOpen?p_.accent:p_.panel);
+        centered(307,195,85,37,canOpen?(launchPending_?"Confirm":"A  Open"):verified?"Use HBL":"Checking",0.48f,canOpen?p_.accentInk:p_.muted,3.f);
         status(GameTabs[gameTab_]);
     }
     void topViewer(){
         // Draw the full prepared image within the native 400x240 top screen.
         rect(0,0,400,240,rgb(0,0,0));
-        bool mp4=viewer_==1&&movie_.isMp4();auto& tex=jpegPhoto_?jpegPhotoTexture_:mp4?mp4Texture_:mediaTexture_;
-        if(viewerImageDirty_){const auto& data=viewer_==1?movie_.image():photo_;if(data.size()==(jpegPhoto_?ArtBytes:mp4?Mp4TextureBytes:TextureBytes)){tex.upload(data.data());viewerImageDirty_=false;}}
-        if(jpegPhoto_)tex.draw(0,0,400,240);else if(mp4)tex.draw(0,7.5f,400,225);else tex.draw(0,20,400,200);
+        bool mp4=viewer_==1&&movie_.isMp4(),sharp=mp4&&movie_.sharpMp4();auto& tex=jpegPhoto_?jpegPhotoTexture_:sharp?mp4SharpTexture_:mp4?mp4Texture_:mediaTexture_;
+        if(viewerImageDirty_){const auto& data=viewer_==1?movie_.image():photo_;if(data.size()==(jpegPhoto_?ArtBytes:sharp?Mp4SharpTextureBytes:mp4?Mp4TextureBytes:TextureBytes)){tex.upload(data.data());viewerImageDirty_=false;}}
+        if(jpegPhoto_)tex.draw(0,0,400,240);else if(sharp)tex.draw(0,8,400,224);else if(mp4)tex.draw(0,7.5f,400,225);else tex.draw(0,20,400,200);
     }
     std::string elapsedText(unsigned frames)const{unsigned seconds=frames/movie_.fps();char b[32];std::snprintf(b,sizeof b,"%u:%02u",seconds/60,seconds%60);return b;}
     void bottomViewer(){
@@ -1447,7 +1455,7 @@ class App {
         label(12,39,uiText(viewerName_,44),0.70f,p_.ink,296);
         if(viewer_==1){
             label(12,77,resumedMovie_?"Resumed  /  "+movie_.status():movie_.status(),0.53f,p_.muted,296);
-            label(12,96,std::string(movie_.isMp4()?"MP4 / MJPEG":"UVM")+" / "+std::to_string(movie_.fps())+" FPS source",0.38f,p_.accent,296);
+            label(12,96,std::string(movie_.isMp4()?"MJPEG":"UVM")+" / "+std::to_string(movie_.width())+"x"+std::to_string(movie_.height())+" / "+std::to_string(movie_.fps())+" FPS",0.38f,p_.accent,296);
             box(12,112,296,8,p_.raised);rect(12,112,296.f*float(movie_.frame()+1)/std::max(1u,movie_.total()),8,p_.accent);
             label(12,127,elapsedText(movie_.frame())+" / "+elapsedText(movie_.total()),0.47f,p_.ink,152);
             centered(170,124,138,23,volumeSummary(),0.42f,p_.muted,1.f);
@@ -1523,15 +1531,15 @@ class App {
     }
     int groupRows()const{
         static constexpr int rows[]={2,5,5,3,4};
-        return settingsGroup_<0?5:rows[settingsGroup_];
+        return settingsGroup_<0?6:rows[settingsGroup_];
     }
     const char* groupName(int index)const{
-        static const char* names[]={"Display","Appearance","Library","Media","About & storage"};
-        return names[std::clamp(index,0,4)];
+        static const char* names[]={"Display","Appearance","Library","Media","About & storage","Quick controls"};
+        return names[std::clamp(index,0,5)];
     }
     u32 groupColor(int index)const{
-        static const std::array<u32,5> colors={rgb(232,164,72),rgb(137,113,220),rgb(53,150,185),rgb(203,94,144),rgb(93,155,125)};
-        return colors[std::clamp(index,0,4)];
+        static const std::array<u32,6> colors={rgb(232,164,72),rgb(137,113,220),rgb(53,150,185),rgb(203,94,144),rgb(93,155,125),rgb(71,142,146)};
+        return colors[std::clamp(index,0,5)];
     }
     std::string settingName(int i)const{
         if(settingsGroup_<0)return groupName(i);
@@ -1542,7 +1550,7 @@ class App {
         return i==0?"Refresh libraries":i==1?"Refresh storage":i==2?"Battery reading":"Device tools";
     }
     std::string settingValue(int i)const{
-        if(settingsGroup_<0){static const char* text[]={"Brightness, clock","Theme, accent, motion","Sorting, artwork","Volume, music","Device, SD card"};return text[i];}
+        if(settingsGroup_<0){static const char* text[]={"Brightness, clock","Theme, accent, motion","Sorting, artwork","Volume, music","Device, SD card","Brightness, volume, Wi-Fi"};return text[i];}
         if(settingsGroup_==0)return i==0?(brightness_?std::to_string(brightness_)+"/5":"System"):(clock24_?"24-hour":"12-hour");
         if(settingsGroup_==1)return i==0?(light_?"Light":"Dark"):i==1?AccentNames[accent_]:i==2?(animations_?"On":"Off"):i==3?(useModernFont_&&modernFont_?"DM Sans":"System"):(lowPower_?"Fast":"Balanced");
         if(settingsGroup_==2)return i==0?(iconAlternate_?"Flipped":"Corrected"):i==1?(sortDescending_?"Z to A":"A to Z"):i==2?(startGames_?"Games":"Home"):i==3?(artwork_?"On":"Off"):(listLayout_?"List":"Grid");
@@ -1574,6 +1582,10 @@ class App {
             label(25,124,volumeSummary(),0.51f,p_.muted,345);
             int v=volume_.displayPercent();box(25,158,320,10,p_.raised);if(v>0)box(25,158,320.f*v/100,10,p_.accent);
             label(25,178,volume_.hardware()?"Physical slider / A switches mode":"Software trim / A switches mode",0.41f,p_.muted,345);
+        }else if(g==5){
+            label(25,92,"Quick controls",0.67f,p_.ink);
+            label(25,125,"Brightness, volume, Wi-Fi and power.",0.49f,p_.muted,346);
+            label(25,158,"Open to access frequently used settings.",0.46f,p_.muted,346);
         }else{
             label(25,91,"Solis " SOLIS_VERSION,0.67f,p_.ink);
             label(25,122,std::string(consoleModelName(consoleModel_))+(envIsHomebrew()?"  |  Homebrew mode":"  |  Installed mode"),0.47f,p_.muted,346);
@@ -1589,7 +1601,7 @@ class App {
 #include "tools_ui.inc"
     void navigation() {
         // A single shell-wide dock. Four equal touch segments are unchanged.
-        rounded(7,207,306,30,10,p_.panel);
+        rounded(7,207,306,30,12,p_.panel);
         for(int i=0;i<4;i++){
             const float x=i*80;const bool selected=static_cast<int>(page_)==i;
             if(selected)rounded(x+8,210,64,24,7,p_.raised);
@@ -1599,7 +1611,6 @@ class App {
     }
     void bottomHome() {
         label(10,6,"Home",0.62f,p_.ink);
-        rounded(142,3,90,26,8,p_.panel);icon(3,150,9,13,p_.accent,p_.panel);centered(165,3,64,26,"Controls",0.43f,p_.ink,1.f);
         rounded(238,3,74,26,8,p_.panel);
         if(light_)sun(245,9,13,p_.accent);else moon(245,9,13,p_.accent,p_.panel);
         centered(261,3,48,26,light_?"Light":"Dark",0.45f,p_.ink,1.f);
@@ -1607,10 +1618,12 @@ class App {
         static const int symbols[]={1,2,4,5,6,3,7,8};
         for(int i=0;i<HomeCount;i++){
             float x=8+(i%HomeCols)*78,y=32+(i/HomeCols)*83;
-            bool sel=i==home_;tile(x,y,70,74,sel,10);
-            rounded(x+18,y+8,34,34,9,categoryColor(i));
-            icon(symbols[i],x+25,y+15,20,rgb(255,255,255),categoryColor(i));
-            centered(x,y+47,70,23,names[i],0.56f,p_.ink,2.f);
+            bool sel=i==home_;
+            if(sel)rounded(x,y,70,74,10,p_.raised);
+            rounded(x+12,y+4,46,46,11,sel?p_.accent:categoryColor(i));
+            rounded(x+14,y+6,42,42,9,categoryColor(i));
+            icon(symbols[i],x+23,y+15,24,rgb(255,255,255),categoryColor(i));
+            centered(x,y+53,70,19,names[i],0.50f,p_.ink,2.f);
         }
     }
     void bottomGames(){
@@ -1644,10 +1657,11 @@ class App {
             float x=7+(i%4)*78,y=42+(i/4)*53;
             // The icon itself is framed by a clean, tactile tile. The
             // selected outline and original icon are independent of theme.
-            tile(x+11,y,54,50,selected,8);
-            drawGameIcon(e,i,x+17,y+4,42,p_.panel);
-            if(favorite(e))circle(x+61,y+6,3,p_.accent);
-            else if(!titleVerified(e))circle(x+61,y+6,2.2f,p_.muted);
+            rounded(x+8,y,60,51,8,selected?p_.accent:p_.panel);
+            rounded(x+10,y+2,56,47,7,p_.panel);
+            drawGameIcon(e,i,x+14,y+2,47,p_.panel);
+            if(favorite(e))circle(x+62,y+5,3,p_.accent);
+            else if(!titleVerified(e))circle(x+62,y+5,2.2f,p_.muted);
         }
         int pages=(static_cast<int>(entries.size())+GridCount-1)/GridCount;
         int idx=first/GridCount;if(pages>1){rect(315,44,2,151,p_.border);
@@ -1698,15 +1712,15 @@ class App {
         label(10,6,settingsGroup_<0?"Preferences":"<  "+std::string(groupName(settingsGroup_)),0.58f,p_.ink,266);
         if(settingsGroup_<0){
             // Distinct grouped rows, coloured square symbols and secondary summaries.
-            rounded(7,29,306,169,10,p_.panel);
-            for(int i=0;i<5;i++){
-                float y=29+i*34;
-                if(settings_==i)box(8,y+1,304,32,p_.raised);
-                box(14,y+5,23,23,groupColor(i));icon(i==0?3:i==1?0:i==2?1:i==3?4:2,18,y+9,15,rgb(255,255,255),groupColor(i));
-                label(46,y+3,settingName(i),0.53f,p_.ink,230);
-                label(46,y+18,settingValue(i),0.37f,p_.muted,242);
-                label(294,y+6,">",0.57f,p_.muted,12);
-                if(i<4)rect(46,y+33,255,1,p_.border);
+            rounded(7,29,306,168,10,p_.panel);
+            for(int i=0;i<6;i++){
+                float y=29+i*28;
+                if(settings_==i)box(8,y+1,304,26,p_.raised);
+                rounded(14,y+3,22,22,5,groupColor(i));icon(i==0?3:i==1?0:i==2?1:i==3?4:i==5?3:2,18,y+7,14,rgb(255,255,255),groupColor(i));
+                label(44,y+2,settingName(i),0.49f,p_.ink,235);
+                label(44,y+15,settingValue(i),0.35f,p_.muted,240);
+                label(294,y+4,">",0.52f,p_.muted,12);
+                if(i<5)rect(44,y+27,257,1,p_.border);
             }
             return;
         }
@@ -1763,7 +1777,7 @@ class App {
         message_=saveInt(VolumeFile,volume_.manual())?"Media trim saved.":"Applied; SD save failed.";dirty_=true;
     }
     void activateSetting(){
-        if(settingsGroup_<0){settingsGroup_=settings_;settings_=0;message_.clear();dirty_=true;return;}
+        if(settingsGroup_<0){if(settings_==5){openQuick();return;}settingsGroup_=settings_;settings_=0;message_.clear();dirty_=true;return;}
         if(!preferencesReady())return;
         switch(settingsGroup_){
             case 0: if(settings_==0)setBrightness(brightness_>=5?1:brightness_+1);else{clock24_=!clock24_;lastClock_=-1;statusElapsed_=1000;saveToggle(ClockFile,clock24_);} break;
@@ -1859,14 +1873,14 @@ class App {
         if(y>=205) { switchPage(static_cast<Page>(std::clamp(x/80,0,3))); return; }
         if(page_==Page::Home){
             if(homeThemeHit(x,y)){setTheme(!light_);return;}
-            if(homeControlsHit(x,y)){openQuick();return;}
+            
             int hit=homeTileHit(x,y);if(hit<0)return;
             home_=hit;activate();return;
         }
         if(page_==Page::Settings){
             if(settingsGroup_>=0&&y<28){backSettings();return;}
             if(x<7||x>=313)return;
-            if(settingsGroup_<0){if(y>=29&&y<199){settings_=(y-29)/34;activateSetting();}return;}
+            if(settingsGroup_<0){int item=settingsCategoryHit(x,y);if(item>=0){settings_=item;activateSetting();}return;}
             if(settingsGroup_==0||settingsGroup_==3){
                 if(y>=34&&y<127){settings_=0;
                     if(settingsGroup_==3&&x>=211&&x<301&&y>=41&&y<66){toggleVolumeMode();return;}
@@ -1943,7 +1957,7 @@ class App {
             return;
         }
         if(down&KEY_Y) { if(page_==Page::Games) setGameTab((gameTab_+1)%4); if(page_==Page::Media) setMediaTab((mediaTab_+1)%3); }
-        if(down&KEY_X) { if(page_==Page::Home){openQuick();return;}else if(page_==Page::Media) requestMedia(mediaTab_); else if(page_==Page::Games) requestGameView(true); else requestAll(); }
+        if(down&KEY_X) { if(page_==Page::Home){return;}else if(page_==Page::Media) requestMedia(mediaTab_); else if(page_==Page::Games) requestGameView(true); else requestAll(); }
         if((down&KEY_SELECT)&&page_==Page::Home){openCollection(3);return;}
         if((down&KEY_SELECT)&&page_==Page::Games){launchPending_=false;favoriteSelected();return;}
         if(page_==Page::Games||page_==Page::Home){if((down|rep)&(KEY_DLEFT|KEY_CPAD_LEFT))move(-1);if((down|rep)&(KEY_DRIGHT|KEY_CPAD_RIGHT))move(1);}
@@ -2050,7 +2064,7 @@ public:
             serviceDevice(dt);serviceWifi(dt);
             if(!cameraOpen_)activity(dt);
             serviceInstalled(dt);
-            serviceCamera(dt);
+            serviceHero();serviceCamera(dt);
             if(timerTool_.advance(dt)){if(tools_&&toolTab_==ToolTimer)topDirty_=true;if(timerTool_.finished()){message_="Timer finished.";topDirty_=true;}}
             if(viewer_==1&&movie_.tick(dt)){viewerImageDirty_=true;topDirty_=true;unsigned sec=movie_.frame()/movie_.fps();if(sec!=viewerSecond_||movie_.ended()){viewerSecond_=sec;bottomDirty_=true;}}
             if(audio_.active()){
@@ -2080,14 +2094,14 @@ public:
                 if(transfer_.active()&&transferWait_==-1)transferWait_=2;
             }
         }
-        aptUnhook(&hook_);bool startupStopped=startup_.shutdown();bool standardStopped=standardBattery_.shutdown();bool exactStopped=exactBattery_.shutdown();bool wifiStopped=wifiJob_.shutdown();bool deviceStopped=device_.shutdown();bool cameraStopped=camera_.shutdown();bool titleWorkerStopped=installedWorker_.shutdown();appsScan_.cancel();for(auto& job:mediaScanJobs_)job.cancel();transfer_.cancel();audio_.stop();rememberMovie();movie_.close();
+        aptUnhook(&hook_);bool startupStopped=startup_.shutdown();bool standardStopped=standardBattery_.shutdown();bool exactStopped=exactBattery_.shutdown();bool wifiStopped=wifiJob_.shutdown();bool deviceStopped=device_.shutdown();bool cameraStopped=camera_.shutdown();bool titleWorkerStopped=installedWorker_.shutdown();bool heroStopped=heroJob_.shutdown();appsScan_.cancel();for(auto& job:mediaScanJobs_)job.cancel();transfer_.cancel();audio_.stop();rememberMovie();movie_.close();
         if(lcd_)gspLcdExit();
-        if(C3D_FrameBegin(0)){for(auto& t:gameTextures_)t.release();mediaTexture_.release();mp4Texture_.release();coverTexture_.release();backdropTexture_.release();wideBackdropTexture_.release();jpegPhotoTexture_.release();albumTexture_.release();cameraTexture_.release();C3D_FrameEnd(0);}
+        if(C3D_FrameBegin(0)){for(auto& t:gameTextures_)t.release();mediaTexture_.release();mp4Texture_.release();mp4SharpTexture_.release();coverTexture_.release();backdropTexture_.release();wideBackdropTexture_.release();jpegPhotoTexture_.release();albumTexture_.release();cameraTexture_.release();C3D_FrameEnd(0);}
         C2D_TextBufDelete(text_);if(fontPreviewText_)C2D_TextBufDelete(fontPreviewText_);if(modernFont_)C2D_FontFree(modernFont_);if(startupStopped&&!startupPending_&&titleWorkerStopped){
             bool savedRecent=!recentDirty_||saveKeys(RecentFile,recent_);
             bool savedFaves=!favoritesDirty_||saveKeys(FavesFile,favorites_);
             bootComplete("Clean exit");
-            shutdownClean_=savedRecent&&savedFaves&&standardStopped&&exactStopped&&wifiStopped&&deviceStopped&&cameraStopped;
+            shutdownClean_=savedRecent&&savedFaves&&standardStopped&&exactStopped&&wifiStopped&&deviceStopped&&cameraStopped&&heroStopped;
         }return true;
     }
 };

@@ -8,7 +8,7 @@ TextPlacement fitTextInBox(float x,float y,float w,float h,float textWidth,float
 struct CoverPlacement {float x=0,y=0,w=0,h=0;};
 CoverPlacement coverPlacement(float sourceWidth,float sourceHeight,float width,float height);
 bool homeThemeHit(int x,int y);
-bool homeControlsHit(int x,int y);
+int settingsCategoryHit(int x,int y);
 enum QuickItem {QuickBrightness,QuickVolume,QuickTheme,QuickPerformance,QuickFaves,QuickRecent,QuickStorage,QuickMusic,QuickWifi,QuickPower,QuickCount};
 struct QuickTarget {int item=-1,value=-1;};
 QuickTarget quickHit(int x,int y); // back = QuickCount
@@ -17,7 +17,7 @@ constexpr int HomeCols=4,HomeCount=8;
 int wifiHit(int x,int y); // 0..2 actions, 3 back
 int powerHit(int x,int y); // 0 cancel, 1 confirm, -1 no action
 int homeTileHit(int x,int y);
-enum class CameraAction {None,Back,Grid,Timer,Gallery,Flip,Shutter};
+enum class CameraAction {None,Back,Grid,Timer,Gallery,Flip,Shutter,Quality};
 CameraAction cameraHit(int x,int y);
 constexpr int GameTabX=7,GameTabPitch=78,GameTabY=5,GameTabHeight=19;
 constexpr int GridCols=4,GridRows=3,GridCount=GridCols*GridRows;

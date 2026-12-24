@@ -112,6 +112,11 @@ int main() {
     assert(nonzeroAudio&&!reader.read(mp4,mh.frames,frame,pcm.data(),err));
     assert(reader.read(mp4,45,frame,pcm.data(),err));auto seekFrame=frame;
     assert(reader.read(mp4,3,frame,pcm.data(),err));assert(reader.read(mp4,45,frame,pcm.data(),err)&&frame==seekFrame);std::fclose(mp4);
+    FILE* sharp=std::fopen("tests/fixtures/sharp.mp4","rb");assert(sharp);
+    assert(reader.open(sharp,mh,err)&&reader.sharp()&&reader.width()==400&&reader.height()==224&&mh.fps==20&&mh.frames==4&&!mh.audio);
+    for(unsigned i=0;i<mh.frames;++i)assert(reader.read(sharp,i,frame,pcm.data(),err)&&frame.size()==Mp4SharpTextureBytes);
+    assert(reader.read(sharp,0,frame,pcm.data(),err));auto sharpFirst=frame;
+    assert(reader.read(sharp,3,frame,pcm.data(),err)&&reader.read(sharp,0,frame,pcm.data(),err)&&frame==sharpFirst);std::fclose(sharp);
     FILE* bad=std::tmpfile();assert(bad);assert(std::fwrite("not a movie",1,11,bad)==11);assert(!reader.open(bad,mh,err));std::fclose(bad);
     for(int count=1;count<257;count++)for(int selection=0;selection<count;selection++){
         int first=gridPageStart(selection,count);assert(first%GridCount==0&&selection>=first&&selection<first+GridCount);
@@ -135,6 +140,7 @@ int main() {
     assert(matchesSearch("Animal Crossing","00040000","cROSS")&&!matchesSearch("Animal Crossing","00040000","Zelda"));
     auto pref=(dir/"pref.txt").string();assert(loadInt(pref,4,0,5)==4);assert(saveInt(pref,3)&&loadInt(pref,4,0,5)==3);write(pref,"99");assert(loadInt(pref,4,0,5)==4);write(pref,"1 invalid");assert(loadInt(pref,4,0,5)==4);
     assert(readJpegImage("sd-card/ultraos/media/photos/Solis demo.jpg",frame,err,5,3)&&frame.size()==ArtBytes);
+    assert(readJpegImage("sd-card/ultraos/media/photos/Solis demo.jpg",frame,err,400,240,512,256,true)&&frame.size()==512*256*2);
     write(dir/"bad.jpg","a bad jpeg");assert(!readJpegImage((dir/"bad.jpg").string(),frame,err));
     fs::remove_all(dir);
     std::cout<<"PASS: stopwatch/countdown, list hit tests, full icon textures, grid hit tests, battery/brightness mappings, preferences, JPEG, 60 MJPEG/PCM MP4 frames at 30 FPS, invalid MP4 rejection, SMDH, favourites, RGB565 tiling, compressed movie/photo packets, time-based animation, extension, size formatting, text, cursor, local scan, scan cap, settings, valid/invalid WAV metadata.\n";

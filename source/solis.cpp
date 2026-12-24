@@ -18,7 +18,7 @@ CoverPlacement coverPlacement(float sw,float sh,float w,float h){
     return {(w-dw)/2,(h-dh)/2,dw,dh};
 }
 bool homeThemeHit(int x,int y){return x>=238&&x<312&&y>=3&&y<29;}
-bool homeControlsHit(int x,int y){return x>=142&&x<232&&y>=3&&y<29;}
+int settingsCategoryHit(int x,int y){return x>=7&&x<313&&y>=29&&y<197?(y-29)/28:-1;}
 QuickTarget quickHit(int x,int y){
     if(x>=238&&x<312&&y>=3&&y<29)return {QuickCount,-1};
     if(x>=8&&x<312&&y>=32&&y<68){
@@ -51,6 +51,7 @@ CameraAction cameraHit(int x,int y){
     if(in(238,5,74,27))return CameraAction::Back;
     if(in(8,43,92,28))return CameraAction::Grid;
     if(in(220,43,92,28))return CameraAction::Timer;
+    if(in(105,43,110,28))return CameraAction::Quality;
     if(in(18,111,72,56))return CameraAction::Gallery;
     if(in(230,111,72,56))return CameraAction::Flip;
     if(x>=122&&x<=198&&y>=101&&y<=177&&(x-160)*(x-160)+(y-139)*(y-139)<=38*38)return CameraAction::Shutter;

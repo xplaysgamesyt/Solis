@@ -47,5 +47,9 @@ int main(){
     value=0;deadline=steady_clock::now()+seconds(1);
     while(!regular.take(value)&&steady_clock::now()<deadline)std::this_thread::sleep_for(milliseconds(1));
     assert(value==42&&!regular.busy());
+    assert(regular.begin([](int& v,const std::atomic<bool>&){v+=2;},40,64*1024));
+    value=0;deadline=steady_clock::now()+seconds(1);
+    while(!regular.take(value)&&steady_clock::now()<deadline)std::this_thread::sleep_for(milliseconds(1));
+    assert(value==42&&!regular.busy());
     std::cout<<"PASS: stalled startup job and independent battery job, nonblocking polling, bounded shutdown, result publication\n";
 }

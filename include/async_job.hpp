@@ -1,6 +1,7 @@
 #pragma once
 #include <3ds.h>
 #include <atomic>
+#include <cstddef>
 #include <new>
 #include <utility>
 namespace ultra {
@@ -14,7 +15,7 @@ private:
         std::atomic<bool> stop{false},done{false};
         std::atomic<unsigned> refs{2};
         T result{}; Task task;
-        explicit State(Task f):task(f){}
+        explicit State(Task f,T initial):result(std::move(initial)),task(f){}
         void release(){if(refs.fetch_sub(1,std::memory_order_acq_rel)==1)delete this;}
     };
     Thread thread_=nullptr;
@@ -31,11 +32,11 @@ public:
     AsyncJob& operator=(const AsyncJob&)=delete;
     ~AsyncJob(){shutdown();}
     bool busy()const{return thread_!=nullptr;}
-    bool begin(Task task){
+    bool begin(Task task,T initial=T{},std::size_t stack=32*1024){
         if(busy())return false;
-        state_=new(std::nothrow) State(task);
+        state_=new(std::nothrow) State(task,std::move(initial));
         if(!state_)return false;
-        thread_=threadCreate(run,state_,32*1024,0x33,-2,false);
+        thread_=threadCreate(run,state_,stack,0x33,-2,false);
         if(!thread_){delete state_;state_=nullptr;return false;}
         return true;
     }

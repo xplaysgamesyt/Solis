@@ -1,5 +1,14 @@
 # Solis release notes
 
+## 1.1.0 — Focus
+
+- Selected-title full-screen local artwork, compact title/action overlays, enlarged icon grid, refreshed Home, light and dark themes.
+- Decode selected JPGs on a background worker in both Fast and Balanced; retain SIB1 and cover support, bounded cache and native-icon fallback.
+- Prefer 640×480 VGA still capture, with selectable 320×240 Fast mode and automatic alternate-mode recovery.
+- Cinema Sharp: 400×224 prepared MJPEG MP4, 20 FPS target by default; retain Fast 256×144 and older UVM media.
+- Move Quick Controls into Settings; preserve native input, volume synchronization, direct Home startup and existing CIA title identity.
+- Power-on launch and direct return after games are 2.0 integration milestones, not implemented in 1.1. Native build and physical validation pending.
+
 ## 1.0.1 — Camera & Direct Home
 
 - Correct vertical camera orientation in the viewfinder and newly saved JPEGs,

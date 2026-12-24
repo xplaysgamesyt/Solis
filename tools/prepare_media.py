@@ -87,15 +87,17 @@ def movie(a,path):
     print(f'{n/fps:.1f} seconds, {n} frames, {"audio" if has_audio else "silent"}')
 
 def mp4(a,path):
-    fps=a.fps or 30
-    args=[*common(a),'-map','0:v:0','-vf',video_filter(256,144,fps),'-c:v','mjpeg','-q:v','5','-pix_fmt','yuvj420p','-threads:v','1']
+    sharp=a.quality=="sharp"
+    w,h=(400,224) if sharp else (256,144)
+    fps=a.fps or (20 if sharp else 30)
+    args=[*common(a),'-map','0:v:0','-vf',video_filter(w,h,fps),'-c:v','mjpeg','-q:v','4' if sharp else '5' ,'-pix_fmt','yuvj420p','-threads:v','1']
     if a.silent:
         args+=['-an']
     else:
         args+=['-map','0:a:0?','-c:a','pcm_s16le','-ar',str(RATE),'-ac','1']
     ffmpeg([*args,'-movflags','+faststart','-use_editlist','0','-f','mp4','-y',str(path)])
     if path.stat().st_size>LIMIT: raise ValueError('MP4 too large; use --start and --duration to convert shorter parts')
-    print(f'MP4: 256x144, {fps} FPS, MJPEG / PCM16 or silent')
+    print(f'MP4: {w}x{h}, {fps} FPS, MJPEG / PCM16 or silent')
 
 def photo(a,path):
     frame=ffmpeg([*common(a),'-map','0:v:0','-frames:v','1','-vf',f'scale={W}:{H}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:black,setsar=1','-pix_fmt','rgb565le','-f','rawvideo','-'],stdout=subprocess.PIPE).stdout
@@ -111,7 +113,7 @@ def music(a,path):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('kind',choices=['mp4','movie','photo','jpeg','music']);parser.add_argument('input',type=Path);parser.add_argument('output',type=Path)
-    parser.add_argument('--fps',type=int,choices=[12,15,20,24,25,30],help='movie FPS (MP4 default 30; UVM default 12)');parser.add_argument('--start',type=float,default=0,help='start time in seconds');parser.add_argument('--duration',type=float,default=0,help='maximum seconds, 0 means until end');parser.add_argument('--silent',action='store_true',help='omit movie audio');parser.add_argument('--force',action='store_true',help='replace output if it exists')
+    parser.add_argument('--quality',choices=['fast','sharp'],default='sharp',help='MP4 sharp 400x224 (default 20 FPS) or fast 256x144 (default 30 FPS)');parser.add_argument('--fps',type=int,choices=[12,15,20,24,25,30],help='movie FPS (sharp MP4 default 20; fast MP4 default 30; UVM default 12)');parser.add_argument('--start',type=float,default=0,help='start time in seconds');parser.add_argument('--duration',type=float,default=0,help='maximum seconds, 0 means until end');parser.add_argument('--silent',action='store_true',help='omit movie audio');parser.add_argument('--force',action='store_true',help='replace output if it exists')
     a=parser.parse_args();suffix={'mp4':'.mp4','movie':'.uvm','photo':'.uim','jpeg':'.jpg','music':'.wav'}[a.kind]
     if not shutil.which('ffmpeg'):parser.error('FFmpeg is missing; install it on your Mac first')
     if not a.input.is_file():parser.error('input is not a local file')

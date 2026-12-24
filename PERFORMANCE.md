@@ -1,4 +1,4 @@
-# Solis performance design (1.0.1 installed launcher)
+# Solis performance design (1.1.0 installed launcher)
 
 Solis no longer draws a separate software splash. The first GPU frame is
 Home drawn with safe defaults and the System font. The input loop begins
@@ -13,8 +13,7 @@ Media folder creation is deferred until needed. There is no automatic Home
 title warm-up. Installed launches discovery only on request, including the
 optional saved Games startup page if the user has not navigated yet.
 
-Camera uses two alternating receive buffers and the lower-bandwidth default
-QVGA configuration. Receive and error waits are bounded, the other buffer
+Camera uses two alternating receive buffers and a user-selectable VGA or lower-bandwidth QVGA configuration. VGA is preferred; QVGA remains the fallback. Receive and error waits are bounded, the other buffer
 is armed before conversion, and consecutive failures trigger fresh events,
 full reopen, then an alternate configuration. The UI never waits for the
 camera worker during capture or recovery.
@@ -31,22 +30,18 @@ process termination. Other filesystem work remains cooperative on the UI
 thread and individual calls or shared service contention may still stall.
 
 Game icon pixels are held once in a keyed catalog. Native textures upload
-once when a screen slot changes. Fast profile is default absent a saved
-preference: it permits one bounded 256 KiB pre-tiled SIB1 backdrop read for
-the selected installed game, after navigation settles. It skips legacy JPEG
-and thumbnail decoding, and animations. Balanced additionally supports
-legacy JPEG backdrops/covers and optional prepared square thumbnails.
+once when a screen slot changes. Fast is still the default. Both profiles load one selected-title SIB1 or local JPEG backdrop, then optional cover, using an independent background job after a 200 ms navigation idle. Fast skips optional square thumbnails and animations; Balanced may load thumbnails.
 The selected image is prioritized over thumbnails, and misses are cached.
 The two-entry hero cache and 48-entry thumbnail cache bound memory use.
 No game-art file reads run inside the draw path. Cached textures are uploaded
-during GPU drawing. Artwork waits during active music, scans, or transfers.
+during GPU drawing. Artwork waits during active music or transfers; selected artwork can load while installed titles are being discovered. A generation check prevents stale images from replacing the selection.
 
 Music keeps bounded minimp3 file reads and four DSP buffers. Movies keep
-the indexed MJPEG/PCM path; changes do not add unsupported codecs. File
+the indexed MJPEG/PCM path with a lazily allocated 400×224 Sharp profile and the existing lower-memory Fast profile; changes do not add unsupported codecs. File
 transfers remain 64 KiB incremental verified copies with readback CRC,
 no overwrite and explicit cancellation. Tools are opened on demand.
 
-The new Home/Games shell uses bounded solid shapes, the same native textures and dirty-screen rendering. Full-screen crop changes only the draw coordinates, and does not add a texture allocation or file read.
+The new Home/Games shell uses bounded solid shapes, the same native textures and dirty-screen rendering. Full-screen crop uses the same bounded hero texture; direct JPEG crop and decoding happen outside drawing.
 
 These changes reduce blocking work and memory churn. Timing has not been
 benchmarked on an original 2DS and slow hardware/service calls may still

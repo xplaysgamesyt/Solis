@@ -5,7 +5,8 @@ m=Path("Makefile").read_text()
 v=Path("VERSION").read_text().strip()
 assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+",v)
 assert "APP_TITLE := Solis $(VERSION)" in m and 'SOLIS_VERSION' in m
-assert "if(homeControlsHit(x,y)){openQuick();return;}" in s
+assert "settingsCategoryHit(x,y)" in s and "homeControlsHit" not in s
+assert "openQuick()" in s
 assert "if(quick_){inputQuick(down,rep);return;}" in s
 assert "case QuickFaves:openCollection(2)" in s and "case QuickRecent:openCollection(3)" in s
 assert "else if(quick_)topQuick()" in s and "else if(quick_)bottomQuick()" in s

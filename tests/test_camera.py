@@ -21,7 +21,7 @@ assert 'case CameraAction::Gallery:cameraGallery()' in ui
 assert "camera.receiveInto(completed^1u)" in native
 assert native.index("camera.receiveInto(completed^1u)") < native.index("cameraPreview(camera.buffers[completed]")
 assert "svcClearEvent(errorEvent)" in native and "RetryLimit=3" in native
-assert "camera.open(s.front,quality==1,s.stop)" in native and "reopen<2" in native
+assert "camera.open(s.front,s.preferVga?(quality==0):(quality==1),s.stop)" in native and "reopen<2" in native
 assert "CameraNotice::Recovering" in native and "CameraNotice::Recovering" in ui
 assert "Retrying camera..." in ui
 assert 'cameraSourceRow(h,y*step)' in Path("source/camera_pixels.cpp").read_text()

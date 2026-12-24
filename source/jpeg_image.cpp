@@ -11,8 +11,8 @@ struct JErr {jpeg_error_mgr base;std::jmp_buf jump;};
 void fail(j_common_ptr c){std::longjmp(reinterpret_cast<JErr*>(c->err)->jump,1);}
 void warning(j_common_ptr c,int level){if(level<0)fail(c);}
 }
-bool readJpegImage(const std::string& path,std::vector<unsigned char>& texture,std::string& error,unsigned aw,unsigned ah){
-    error.clear();texture.clear();if(!aw||!ah){error="Invalid image aspect.";return false;}
+bool readJpegImage(const std::string& path,std::vector<unsigned char>& texture,std::string& error,unsigned aw,unsigned ah,unsigned tw,unsigned th,bool fill){
+    error.clear();texture.clear();if(!aw||!ah||!((tw==ArtSize&&th==ArtSize)||(tw==512&&th==256))){error="Invalid image aspect.";return false;}
     FILE* f=std::fopen(path.c_str(),"rb");if(!f){error="Cannot open JPEG.";return false;}
     if(std::fseek(f,0,SEEK_END)){std::fclose(f);error="Cannot seek JPEG.";return false;}
     long len=std::ftell(f);if(len<4||len>8*1024*1024){std::fclose(f);error="JPEG exceeds 8 MiB or is invalid.";return false;}
@@ -33,15 +33,22 @@ bool readJpegImage(const std::string& path,std::vector<unsigned char>& texture,s
     while(c.output_scanline<h){JSAMPROW row=source.data()+c.output_scanline*w*3;if(jpeg_read_scanlines(&c,&row,1)!=1){jpeg_destroy_decompress(&c);error="Incomplete JPEG.";return false;}}
     if(!jpeg_finish_decompress(&c)){jpeg_destroy_decompress(&c);error="Incomplete JPEG.";return false;}
     jpeg_destroy_decompress(&c);created=false;
-    // The logical canvas is drawn at destination aspect aw:ah using a full square texture.
-    unsigned dw=ArtSize,dh=ArtSize;
-    if(static_cast<unsigned long long>(w)*ah>static_cast<unsigned long long>(h)*aw)dh=std::max(1u,ArtSize*h*aw/(w*ah));
-    else dw=std::max(1u,ArtSize*w*ah/(h*aw));
-    dw=std::min(dw,ArtSize);dh=std::min(dh,ArtSize);
-    texture.assign(ArtBytes,0);
+    // Keep an exact logical aspect ratio even though PICA's texture storage
+    // has power-of-two dimensions. For a hero image, crop to fill instead of
+    // letterboxing. Cover and photo callers retain the original contain mode.
+    unsigned dw=tw,dh=th,sx=0,sy=0,sw=w,sh=h;
+    const bool wider=static_cast<unsigned long long>(w)*ah>static_cast<unsigned long long>(h)*aw;
+    if(fill){
+        if(wider){sw=std::max(1u,static_cast<unsigned>(static_cast<unsigned long long>(h)*aw/ah));sx=(w-sw)/2;}
+        else{sh=std::max(1u,static_cast<unsigned>(static_cast<unsigned long long>(w)*ah/aw));sy=(h-sh)/2;}
+    }else if(wider)dh=std::max(1u,static_cast<unsigned>(static_cast<unsigned long long>(th)*h*aw/(static_cast<unsigned long long>(w)*ah)));
+    else dw=std::max(1u,static_cast<unsigned>(static_cast<unsigned long long>(tw)*w*ah/(static_cast<unsigned long long>(h)*aw)));
+    dw=std::min(dw,tw);dh=std::min(dh,th);
+    texture.assign(std::size_t(tw)*th*2,0);
     for(unsigned y=0;y<dh;y++)for(unsigned x=0;x<dw;x++){
-        auto i=(y*h/dh*w+x*w/dw)*3;unsigned pixel=((source[i]>>3)<<11)|((source[i+1]>>2)<<5)|(source[i+2]>>3);
-        auto dst=2*tiledIndex(x+(ArtSize-dw)/2,ArtSize-1-(y+(ArtSize-dh)/2),ArtSize);
+        auto i=(std::size_t(sy+y*sh/dh)*w+sx+x*sw/dw)*3;
+        unsigned pixel=((source[i]>>3)<<11)|((source[i+1]>>2)<<5)|(source[i+2]>>3);
+        auto dst=2*tiledIndex(x+(tw-dw)/2,th-1-(y+(th-dh)/2),tw);
         texture[dst]=pixel&255;texture[dst+1]=pixel>>8;
     }
     return true;

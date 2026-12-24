@@ -1,3 +1,27 @@
+# 1.1.0 — Focus: release checks
+
+- Local `make test-lite`: passed including settings touch targets, both MP4
+  dimensions, seeded background job, camera mock with VGA capture and
+  QVGA recovery, and mock packaging/CI checks. FFmpeg produced a silent
+  400×224/20 FPS MJPEG test fixture (four frames), confirmed using ffprobe.
+  Full host libjpeg decoder tests and ARM SDK build are not available in
+  this workspace; GitHub Actions includes both build/test routes.
+- On actual original 2DS, verify the first Home frame, library discovery,
+  navigation with L/R, then Settings > Quick controls and B back.
+- On Games, place a local baseline JPG named by a title ID. Test both
+  themes, Fast and Balanced, no artwork fallback, prepared SIB1, and
+  rapidly change selected titles. Verify the art matches the selected title.
+- Camera: verify actual dimensions on the top display, save a VGA still,
+  check orientation, switch to Fast and save a QVGA still. Try both cameras.
+  Check sleep/exit/reentry and bounded recovery on real hardware.
+- Cinema: convert local video with both profiles, test pause/seek/exit,
+  volume slider synchronization, and smoothness. Verify a Sharp video at
+  20 FPS before experimenting with higher frame rates.
+- Test on the other five family models before claiming verified support.
+- Auto-start and return to Solis after closing games remain 2.0 goals.
+
+Historical checklists below are retained for previous releases.
+
 # Solis 1.0.0 Installed Launcher verification
 
 Host `make test-lite` regression suite (including synthetic CIA wrapper tests) passed. The optional JPEG-dependent `make test` extension could not compile because the workspace lacks host jpeglib.h; run it on a host with libjpeg development headers.

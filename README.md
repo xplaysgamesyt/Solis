@@ -2,8 +2,7 @@
 
 **A lightweight, native dual-screen launcher for Nintendo 2DS and 3DS.**
 
-Solis **1.0.1 — Camera & Direct Home** is a small update to the
-1.0.0 installed launcher, which retains the 1.7.0 Network & Controls code. It uses C++17,
+Solis **1.1.0 — Focus** builds on the smooth 1.0 installed launcher and retains the 1.0.1 camera orientation fix. It uses C++17,
 devkitARM, libctru and Citro2D for the original 2DS and the rest of the
 3DS family. The default build is a stand-alone **CIA application** for
 Nintendo HOME Menu. It does not rely on a Solis.3dsx file or install
@@ -19,11 +18,11 @@ system font is the safe default.*
 
 ## Features
 
-- Artwork-first game library with 4×3 icon grid, list mode, search, favourites,
+- Full-screen selected-game artwork, background local-JPEG loading, larger 4×3 icon grid, list mode, search, favourites,
   recents, verified installed-title catalog and local 3DSX browsing.
 - Light/dark appearances, six accents, optional DM Sans, centered touch targets,
   clock, four-segment battery reading and Fast/Balanced profiles.
-- **Quick controls**: brightness, physical-slider-synced media volume or manual trim, theme, performance,
+- **Settings > Quick controls**: brightness, physical-slider-synced media volume or manual trim, theme, performance,
   storage, music, shortcuts to favourites and recents, Wi-Fi and Power. Large
   single-line controls keep secondary details on the top display.
 - **Wi-Fi**: connection status and SSID, connect to already saved networks,
@@ -31,15 +30,15 @@ system font is the safe default.*
 - **Power**: Cancel-first shutdown confirmation; normal firmware shutdown remains available.
 - Automatic battery measurement with four segments and percentage; estimates
   are explicitly marked with a tilde when exact service access is not available.
-- **Cinema**: prepared MP4 (MJPEG) and UVM playback, restart/seek for prepared
+- **Cinema**: prepared MP4 (MJPEG), Sharp 400×224 and Fast 256×144 profiles, and UVM playback, restart/seek for prepared
   MP4, local last-movie resume bookmark with an opt-out.
 - **Music**: MP3 and PCM WAV, playback modes and supported ID3 metadata.
 - **Camera and Photos**: native front/rear viewfinder, alternating DMA buffers, automatic recovery, JPEG still capture,
-  corrected vertical orientation for preview and new photos, optional grid/timer, local photo gallery. QVGA (320×240) is the default for reliability; VGA is an alternate configuration. Device validation remains required.
+  corrected vertical orientation for preview and new photos, optional grid/timer, local photo gallery. VGA (640×480) is preferred by default; tap the quality option to switch to Fast QVGA (320×240). Failed VGA initialization/recovery tries the alternate mode. Device validation remains required.
 - Local file manager, read-only save export, offline homebrew catalog, emulator
   handoff, timer, diagnostics and conservative recovery tools.
 
-See [feature status](FEATURES.md), [testing](TESTING.md) and
+See [what is new in 1.1](CHANGELOG.md), [artwork and Cinema guide](docs/1.1-guide.md), [2.0 roadmap](ROADMAP.md), [feature status](FEATURES.md), [testing](TESTING.md) and
 [performance notes](PERFORMANCE.md). No game ROMs, firmware, streaming,
 online storefront, 5 GHz networking, save restoration or H.264 playback
 are included. Hardware permissions and loader handoff vary by launch context.
@@ -55,7 +54,7 @@ Solis explicitly uses standard 2D 400×240 / 320×240 rendering on every
 model and does not request stereoscopic, wide-screen or New-model clock boost
 modes. Settings > About and Tools > Diagnostics report the console model if
 the ordinary configuration service is available. Model detection is not
-required for startup. Native builds and real hardware tests remain pending for 1.0.1;
+required for startup. Native builds and real hardware tests remain pending for 1.1.0;
 1.0.0 compiled and ran on a user's original 2DS. The list above describes
 targets, not a verified matrix.
 Solis is an ordinary installed application for an existing compatible Luma3DS
@@ -128,7 +127,7 @@ camera operation has been verified for this patch.
 | D-pad / Circle Pad | Navigate |
 | Touch bottom dock | Change Home / Games / Media / Settings |
 | L / R in Games | Previous / next library page |
-| X on Home | Quick controls |
+| Settings > Quick controls | Quick controls |
 | X in Games / Media | Refresh current library |
 | SELECT on Home | Recent collection |
 | SELECT in Games | Toggle selected favourite |
@@ -177,7 +176,7 @@ It reads the slider about every 250 ms while the value is visible, in a
 low-priority worker rather than delaying Home or navigation. This is a
 position indication, not a measurement of acoustic loudness.
 
-Open Quick controls with X on Home. Select the volume row and press A, or
+Open Settings > Quick controls. Select the volume row and press A, or
 tap its left-hand label, to switch between Console and Manual. You can also
 switch in Settings > Media using A or the Console/Manual button. The right
 slider/bar is an indicator in Console mode and an adjustable software
@@ -229,7 +228,7 @@ make recovery    # native recovery build
 See [architecture](ARCHITECTURE.md), [contributing](CONTRIBUTING.md) and
 [release checklist](RELEASING.md). GitHub Actions definitions cover host
 regression tests, a manual native build and an automated CIA build on
-devkitPro's official container. The 1.0.0 installed build succeeded in the user's GitHub workflow; 1.0.1 is pending.
+devkitPro's official container. The 1.0.0 installed build succeeded in the user's GitHub workflow; 1.1.0 is pending.
 
 **Release status:** Source release candidate. Host lite regression tests pass;
 native ARM compilation, physical display/audio/camera behavior and real-device

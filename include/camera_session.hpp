@@ -20,7 +20,7 @@ public:
     CameraSession(const CameraSession&)=delete;
     CameraSession& operator=(const CameraSession&)=delete;
     ~CameraSession(){shutdown();}
-    bool begin(bool front);
+    bool begin(bool front,bool preferVga=true);
     bool busy()const{return thread_!=nullptr;}
     bool finished()const;
     bool requestPhoto();

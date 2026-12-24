@@ -26,13 +26,14 @@ void srvSetBlockingPolicy(bool){}
 void svcSleepThread(s64){std::this_thread::sleep_for(std::chrono::milliseconds(1));}
 namespace {
 std::atomic<int> injected{2},opens{0},starts{0},clears{0},stops{0},frames{0},swaps{0},shots{0},allocs{0};
-std::atomic<bool> alwaysFail{false};
+std::atomic<bool> alwaysFail{false},rejectVga{false};
+std::atomic<unsigned> shotWidth{0};
 void* dma=nullptr;void* lastDMA=nullptr;u32 bytes=0;
 bool active=false;
 }
 Result camInit(){++opens;return 0;}
 void camExit(){dma=nullptr;lastDMA=nullptr;active=false;}
-Result CAMU_SetSize(u32,u32,u32){return 0;}
+Result CAMU_SetSize(u32,u32 size,u32){return rejectVga&&size==SIZE_VGA?-1:0;}
 Result CAMU_SetOutputFormat(u32,u32,u32){return 0;}
 Result CAMU_SetFrameRate(u32,u32){return 0;}
 Result CAMU_SetAutoExposure(u32,bool){return 0;}
@@ -69,14 +70,14 @@ void linearFree(void* p){assert(!active);--allocs;std::free(p);}
 namespace ultra {
 bool serviceAvailable(const char*){return true;}
 bool saveCameraJpeg(const std::string&,const std::uint16_t* p,std::size_t n,unsigned w,unsigned h,std::string& path,std::string&){
-    assert(!active&&n==std::size_t(w)*h&&w==320&&h==240&&p[0]==0x5555);
-    ++shots;path="mock.jpg";return true;
+    assert(!active&&n==std::size_t(w)*h&&((w==320&&h==240)||(w==640&&h==480))&&p[0]==0x5555);
+    ++shots;shotWidth=w;path="mock.jpg";return true;
 }
 }
 int main(){
     using namespace std::chrono;
     ultra::CameraSession camera;
-    assert(camera.begin(false));
+    assert(camera.begin(false,false));
     bool recovered=false,ready=false,saved=false,requested=false;
     auto deadline=steady_clock::now()+seconds(3);
     while(steady_clock::now()<deadline&&!saved){
@@ -95,6 +96,17 @@ int main(){
     for(int i=0;i<100&&swaps==0;++i)std::this_thread::sleep_for(milliseconds(1));
     assert(swaps>0);
     assert(camera.shutdown());assert(allocs==0);
+    assert(camera.begin(false));
+    deadline=steady_clock::now()+seconds(3);requested=false;saved=false;
+    while(steady_clock::now()<deadline&&!saved){
+        ultra::CameraFrame frame;if(camera.popFrame(frame)&&!requested){assert(frame.width==640&&frame.height==480);requested=camera.requestPhoto();}
+        ultra::CameraNotice n;while(camera.popNotice(n))if(n.kind==ultra::CameraNotice::Saved)saved=true;
+        std::this_thread::sleep_for(milliseconds(1));
+    }
+    assert(saved&&shots==2&&shotWidth==640);assert(camera.shutdown());
+    rejectVga=true;assert(camera.begin(false));deadline=steady_clock::now()+seconds(3);ready=false;
+    while(steady_clock::now()<deadline&&!ready){ultra::CameraFrame frame;if(camera.popFrame(frame)){assert(frame.width==320&&frame.height==240);ready=true;}std::this_thread::sleep_for(milliseconds(1));}
+    assert(ready);assert(camera.shutdown());rejectVga=false;
     // Persistent interruption is bounded, including full service reopen and
     // alternate resolution; an explicit retry can open a fresh session.
     alwaysFail=true;int before=opens.load();assert(camera.begin(true));

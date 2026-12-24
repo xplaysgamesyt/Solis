@@ -57,13 +57,14 @@ jobs:
       - name: Prepare download
         run: |
           mkdir -p dist/solis/licenses
-          cp Solis.cia LICENSE THIRD_PARTY_NOTICES.md INSTALL.md dist/solis/
+          cp Solis.cia LICENSE THIRD_PARTY_NOTICES.md INSTALL.md CHANGELOG.md ROADMAP.md VERSION dist/solis/
+          cp docs/1.1-guide.md dist/solis/
           cp assets/OFL.txt dist/solis/licenses/DM-Sans-OFL.txt
           cp include/third_party/minimp3/LICENSE dist/solis/licenses/minimp3-LICENSE.txt
           (cd dist/solis && sha256sum Solis.cia > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: Solis-1.0-CIA
+          name: Solis-1.1-CIA
           path: dist/solis/
           if-no-files-found: error
           retention-days: 30

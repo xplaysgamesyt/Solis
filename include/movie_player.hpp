@@ -18,6 +18,9 @@ public:
     bool audio()const{return dsp_;}
     unsigned frame()const{return displayIndex_;}
     bool isMp4()const{return isMp4_;}
+    bool sharpMp4()const{return isMp4_&&mp4_.sharp();}
+    unsigned width()const{return isMp4_?mp4_.width():VideoWidth;}
+    unsigned height()const{return isMp4_?mp4_.height():VideoHeight;}
     unsigned fps()const{return info_.fps;}
     unsigned total()const{return info_.frames;}
     const std::string& status()const{return status_;}

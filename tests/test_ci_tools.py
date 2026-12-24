@@ -56,6 +56,6 @@ workflow = (root / ".github/workflows/build-cia.yml").read_text()
 assert "workflow_dispatch:" in workflow and "name: Build Solis CIA" in workflow
 assert "make -j2 package-inputs" in workflow
 assert "needs: compile" in workflow
-assert "name: Solis-1.0-CIA" in workflow and "python3 tools/build_cia.py --verify" in workflow
+assert "name: Solis-1.1-CIA" in workflow and "python3 tools/build_cia.py --verify" in workflow
 assert "Solis.3dsx" not in workflow
 print("PASS: fixed upstream assets, ZIP/tar executable extraction, digest and size checks, workflow contract")

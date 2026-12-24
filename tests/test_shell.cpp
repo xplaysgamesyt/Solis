@@ -1,4 +1,5 @@
 #include "solis.hpp"
+#include "mp4_reader.hpp"
 #include <cassert>
 #include <cmath>
 #include <iostream>
@@ -24,8 +25,10 @@ int main(){
     assert(cameraHit(54,56)==CameraAction::Grid&&cameraHit(266,56)==CameraAction::Timer);
     assert(cameraHit(54,139)==CameraAction::Gallery&&cameraHit(266,139)==CameraAction::Flip);
     assert(cameraHit(160,204)==CameraAction::None);
-    assert(homeControlsHit(142,3)&&homeControlsHit(231,28));
-    assert(!homeControlsHit(232,28)&&!homeControlsHit(142,29));
+    for(int i=0;i<6;++i){assert(settingsCategoryHit(7,29+i*28)==i);assert(settingsCategoryHit(312,56+i*28)==i);}
+    assert(settingsCategoryHit(7,28)==-1&&settingsCategoryHit(313,180)==-1&&settingsCategoryHit(7,197)==-1);
+    assert(cameraHit(160,56)==CameraAction::Quality);
+    assert(mp4Dimensions(400,224)&&mp4Sharp(400,224)&&mp4Dimensions(256,144)&&!mp4Sharp(256,144)&&!mp4Dimensions(401,224)&&!mp4Dimensions(400,225));
     assert(quickHit(274,16).item==QuickCount);
     assert(quickHit(165,52).item==QuickBrightness&&quickHit(165,52).value==1);
     assert(quickHit(300,52).value==5);
@@ -44,7 +47,7 @@ int main(){
     // Grid cards, 2px shadows and icons all stay inside their occupied cell.
     for(int i=0;i<GridCount;++i){
         int x=7+(i%4)*78,y=42+(i/4)*53;
-        assert(x+11+54<=320&&y+52<=205);
+        assert(x+8+60<=320&&y+51<=205);
         assert(gridHit(x+17,y+4,0,GridCount)==i);
         assert(gridHit(x+58,y+45,0,GridCount)==i);
     }

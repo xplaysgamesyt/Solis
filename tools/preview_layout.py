@@ -183,14 +183,11 @@ def sample_icon(i):
     return im
 def games(p):
     t=screen(400,240,p)
-    # Existing .sib textures are 400:205 crops; reproduce the native center-fill.
-    source=ART.crop((0,35,800,445)).resize((937,480),Image.Resampling.LANCZOS)
-    t.paste(source.crop((68,0,868,480)),(0,0))
-    rect(t,10,184,380,46,p["panel"],9)
-    text(t,21,189,"Aster Bay",.66,p["ink"],650,277)
-    text(t,21,210,"SD card",.42,p["muted"],500,220)
-    center(t,241,207,54,18,"1/12",.40,p["muted"],500,1)
-    rect(t,302,195,77,24,p["accent"],8);center(t,302,195,77,24,"A  Open",.44,p["accentInk"],600)
+    t.paste(ART,(0,0))
+    rect(t,8,195,292,37,p["panel"],8)
+    text(t,16,197,"Aster Bay",.60,p["ink"],650,276)
+    text(t,16,215,"L R  Pages",.37,p["muted"],500,276)
+    rect(t,307,195,85,37,p["accent"],8);center(t,307,195,85,37,"A  Open",.48,p["accentInk"],600,3)
     status(t,p,"Installed")
     b=screen(320,240,p)
     rect(b,7,4,306,20,p["panel"],7)
@@ -202,33 +199,31 @@ def games(p):
     text(b,28,27,"Search titles",.40,p["muted"])
     for i in range(12):
         x=7+i%4*78;y=42+i//4*53
-        tile(b,x+11,y,54,50,p,i==0)
-        b.paste(sample_icon(i),(round((x+17)*S),round((y+4)*S)))
+        rect(b,x+8,y,60,51,p["accent"] if i==0 else p["panel"],8)
+        rect(b,x+10,y+2,56,47,p["panel"],7)
+        b.paste(sample_icon(i).resize((47*S,47*S),Image.Resampling.LANCZOS),(round((x+14)*S),round((y+2)*S)))
     dock(b,p,1);return t,b
 def home(p):
     t=screen(400,240,p);motif(t,p);status(t,p)
-    rect(t,12,44,376,122,p["panel"],12)
-    text(t,24,57,"Home",.43,p["muted"])
-    text(t,24,78,"Games",.91,p["ink"],650,256)
-    text(t,24,114,"Installed games and homebrew",.45,p["muted"],500,242)
-    rect(t,24,135,81,22,p["accent"],7);center(t,24,135,81,22,"A  Open",.44,p["accentInk"],600)
-    rect(t,292,65,72,72,CAT[0],17);icon(t,1,309,82,38,WHITE,CAT[0])
-    rect(t,12,176,182,33,p["panel"],8);rect(t,206,176,182,33,p["panel"],8)
-    text(t,22,183,"Favourites",.44,p["muted"]);center(t,144,178,43,28,"4",.60,p["ink"],650,1)
-    text(t,216,183,"Recent",.44,p["muted"]);center(t,338,178,43,28,"7",.60,p["ink"],650,1)
-    text(t,12,220,"X  Controls     SELECT  Recent     START  Exit",.40,p["muted"],500,376)
+    circle(t,309,113,66,p["raised"]);circle(t,309,113,57,p["panel"])
+    rect(t,266,70,86,86,CAT[0],21);icon(t,1,284,88,50,WHITE,CAT[0])
+    text(t,19,63,"Games",1.03,p["ink"],650,238)
+    text(t,20,113,"Your installed titles",.50,p["muted"],500,230)
+    rect(t,20,143,84,29,p["accent"],8);center(t,20,143,84,29,"A  Open",.49,p["accentInk"],600)
+    text(t,20,180,"4 favourites  /  7 recent",.43,p["muted"],500,255)
+    text(t,12,219,"SELECT  Recent     START  Exit",.40,p["muted"],500,376)
     b=screen(320,240,p)
     text(b,10,8,"Home",.62,p["ink"],650)
-    rect(b,142,3,90,26,p["panel"],8);icon(b,3,150,9,13,p["accent"]);center(b,165,3,64,26,"Controls",.43,p["ink"],550,1)
     rect(b,238,3,74,26,p["panel"],8)
     if p is LIGHT:sun(b,245,9,13,p["accent"])
     else:circle(b,251.5,15.5,5.2,p["accent"]);circle(b,253.7,13.4,4.9,p["panel"])
     center(b,261,3,48,26,"Light" if p is LIGHT else "Dark",.45,p["ink"],600,1)
     for i,(name,kind) in enumerate((("Games",1),("Cinema",2),("Music",4),("Camera",5),("Photos",6),("Tools",3),("Wi-Fi",7),("Power",8))):
         x=8+i%4*78;y=32+i//4*83
-        tile(b,x,y,70,74,p,i==0,10)
-        rect(b,x+18,y+8,34,34,CAT[i],9);icon(b,kind,x+25,y+15,20,WHITE,CAT[i])
-        center(b,x,y+47,70,23,name,.56,p["ink"],600)
+        if i==0:rect(b,x,y,70,74,p["raised"],10)
+        rect(b,x+12,y+4,46,46,p["accent"] if i==0 else CAT[i],11)
+        rect(b,x+14,y+6,42,42,CAT[i],9);icon(b,kind,x+23,y+15,24,WHITE,CAT[i])
+        center(b,x,y+53,70,19,name,.50,p["ink"],600)
     dock(b,p,0);return t,b
 
 def quick(p):
@@ -260,14 +255,14 @@ def camera(p):
     rect(t,48,8,105,23,"#121718",11);circle(t,59,19.5,3.5,"#83dc9b")
     center(t,67,8,84,23,"Rear",.48,"#f8f9f7")
     rect(t,262,8,90,23,"#121718",11)
-    center(t,262,8,90,23,"320 x 240",.42,"#f8f9f7")
+    center(t,262,8,90,23,"640 x 480",.42,"#f8f9f7")
     bg,panel,ink,soft=("#f2f3f0","#ffffff","#181e1e","#606c69") if p is LIGHT else ("#131718","#282e2e","#f5f8f5","#abb7b5")
     b=Image.new("RGB",(640,480),bg)
     text(b,12,11,"Camera",.66,ink,650)
     rect(b,238,5,74,27,panel,9);center(b,238,5,74,27,"B  Back",.46,ink)
     rect(b,12,36,296,1,p["border"])
     rect(b,8,43,92,28,panel,10);center(b,8,43,92,28,"Grid off",.43,ink)
-    center(b,105,43,110,28,"PHOTO",.48,p["accent"],650)
+    rect(b,105,43,110,28,panel,10);center(b,105,43,110,28,"VGA 640x480",.41,p["accent"],650)
     rect(b,220,43,92,28,panel,10);center(b,220,43,92,28,"Timer off",.43,ink)
     center(b,10,78,300,21,"Ready to capture",.43,soft)
     rect(b,18,111,72,56,panel,12);icon(b,6,43,118,22,ink,panel);center(b,18,144,72,20,"Photos",.44,ink)
@@ -275,7 +270,7 @@ def camera(p):
     shutter="#232a28" if p is LIGHT else "#f9faf7"
     circle(b,160,139,36,shutter);circle(b,160,139,32,bg);circle(b,160,139,27,shutter)
     center(b,100,181,120,22,"A / R  Shutter",.43,ink)
-    center(b,8,208,304,22,"SELECT  Photos     X  Flip     Y  Grid     L  Timer",.40,soft)
+    center(b,8,208,304,22,"X Flip   Y Grid   L Timer   Up Quality",.40,soft)
     return t,b
 def board(fn,path,title):
     # Display both native aspect ratios, at 2x actual screen resolution.
