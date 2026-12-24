@@ -1,0 +1,1 @@
+Solis 1.2 Horizon. Build with make and copy only Solis.3dsx after backing up the previous release. Run normally from Homebrew Launcher. Hold L while launching for text recovery. Source release; no prebuilt executable.

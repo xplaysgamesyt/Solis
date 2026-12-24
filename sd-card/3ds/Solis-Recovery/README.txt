@@ -1,0 +1,1 @@
+Optional independent recovery application. Build with "make recovery" in the Solis project, then copy Solis-Recovery.3dsx to this directory. It only uses the software console and reads/writes Solis diagnostics/preferences.

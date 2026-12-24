@@ -1,0 +1,1 @@
+Solis supports prepared baseline MJPEG MP4 (256x144, constant 12/15/20/24/25/30 FPS, optional mono PCM16 LE at 24kHz) and legacy UVM. UltraOS 30fps.mp4 is a synthetic demo retained for compatibility. Convert regular H264/HEVC MP4 files using tools/prepare_media.py mp4. Native 720p playback is not supported.

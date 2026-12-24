@@ -1,0 +1,1 @@
+Put local .3dsx apps here, or folders named like main executable (e.g. Example/Example.3dsx). Use Tools > Offline store. Run make store-demo on your Mac to create the original Solis Calculator sample. No downloaded apps included.
