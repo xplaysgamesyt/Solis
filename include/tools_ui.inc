@@ -360,11 +360,11 @@
         }
         if(toolTab_==ToolTimer||toolTab_==ToolDiagnostics){
             if(toolTab_==ToolTimer){if(down&KEY_A)timerTool_.toggle();if(down&KEY_X)timerTool_.reset();if(down&KEY_Y)cycleTimer();}
-            else {if(down&KEY_A)enableExactBattery();if(down&KEY_X){refreshStorage();toolMessage_=storageKnown_?"SD capacity refreshed.":"SD capacity unavailable.";}}
+            else {if(down&KEY_A){refreshBattery();toolMessage_=message_;}if(down&KEY_X){refreshStorage();toolMessage_=storageKnown_?"SD capacity refreshed.":"SD capacity unavailable.";}}
             if(down&KEY_TOUCH){touchPosition t;hidTouchRead(&t);
                 if(t.py>=207){toolBack();return;}
                 if(toolTab_==ToolTimer){if(t.py>=47&&t.py<96)cycleTimer();else if(t.py>=108&&t.py<172){if(t.px<160)timerTool_.toggle();else timerTool_.reset();}}
-                else if(t.py>=47&&t.py<95)enableExactBattery();else if(t.py>=101&&t.py<149){refreshStorage();toolMessage_=storageKnown_?"SD capacity refreshed.":"SD capacity unavailable.";}
+                else if(t.py>=47&&t.py<95){refreshBattery();toolMessage_=message_;}else if(t.py>=101&&t.py<149){refreshStorage();toolMessage_=storageKnown_?"SD capacity refreshed.":"SD capacity unavailable.";}
             }if(down)dirty_=true;return;
         }
         if(toolLoading_)return;
