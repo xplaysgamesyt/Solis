@@ -1,0 +1,6 @@
+Complete Solis 1.1.0 source with MakeROM 0.18.4 packaging repair.
+
+1. Keep a backup of your current repository.
+2. Open the extracted folder. Copy ALL its contents, including hidden .github and .gitignore, into your existing repository folder. (Command+Shift+period shows hidden files.)
+3. Replace matching project files and folders when Finder asks. This is the COMPLETE project, unlike the small earlier patch. Do not remove your existing .git folder.
+4. Commit and push with GitHub Desktop. Check the NEW run.
