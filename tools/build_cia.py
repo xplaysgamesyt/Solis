@@ -101,8 +101,18 @@ def verify_cia(path, expected_version):
         f.seek(tmd_off + siglen + 0x9C)
         actual_version, count = struct.unpack(">HH", f.read(4))
         major, minor, patch = expected_version
-        if actual_id != TITLE_ID or actual_version != (major << 10 | minor << 4 | patch) or count != 1:
-            raise ValueError("Unexpected CIA title ID, version or content count")
+        expected = major << 10 | minor << 4 | patch
+        if actual_id != TITLE_ID:
+            raise ValueError(f"Unexpected CIA title ID: 0x{actual_id:016X}; expected 0x{TITLE_ID:016X}")
+        if actual_version != expected:
+            found = f"{actual_version >> 10}.{(actual_version >> 4) & 63}.{actual_version & 15}"
+            wanted = ".".join(map(str, expected_version))
+            hint = ""
+            if minor and actual_version == (major << 10 | patch):
+                hint = " MakeROM 0.19.0 has a known minor-version bug; use 0.18.4."
+            raise ValueError(f"CIA version mismatch: found {found} ({actual_version}), expected {wanted} ({expected}).{hint}")
+        if count != 1:
+            raise ValueError(f"Unexpected CIA content count: {count}; expected 1")
         f.seek(tmd_off + siglen + 0x9C4)
         record = f.read(0x30)
         idx = struct.unpack_from(">H", record, 4)[0]

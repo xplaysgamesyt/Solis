@@ -16,8 +16,10 @@ import urllib.request
 import zipfile
 
 RELEASES = (
-    ("makerom", "3DSGuy/Project_CTR", "makerom-v0.19.0",
-     "makerom-v0.19.0-ubuntu_x86_64.zip"),
+    # MakeROM 0.19.0 loses the minor version (Project_CTR issue #169).
+    # 0.18.4 preserves it; keep exact CIA verification enabled.
+    ("makerom", "3DSGuy/Project_CTR", "makerom-v0.18.4",
+     "makerom-v0.18.4-ubuntu_x86_64.zip"),
     ("bannertool", "carstene1ns/3ds-bannertool", "1.2.3",
      "bannertool-1.2.3-linux.tar.gz"),
 )

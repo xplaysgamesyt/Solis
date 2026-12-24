@@ -11,6 +11,9 @@ root = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("fetch_ci_tools", root / "tools/fetch_ci_tools.py")
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
+# The 0.19.0 release silently loses nonzero CIA minor versions.
+assert mod.RELEASES[0] == ("makerom", "3DSGuy/Project_CTR", "makerom-v0.18.4",
+                           "makerom-v0.18.4-ubuntu_x86_64.zip")
 
 
 def rejects(f):

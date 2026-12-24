@@ -1,0 +1,7 @@
+Solis 1.1 CIA packaging fix
+
+Copy the CONTENTS of this ZIP into the existing Solis repository root, replacing matching files. Commit and push in GitHub Desktop. Open the NEW Actions run, not the failed older run.
+
+MakeROM is pinned to 0.18.4 to avoid missing minor version metadata in 0.19.0. Strict verification remains enabled; failures now report actual and expected title ID, version or content count. No launcher, firmware or VERSION change.
+
+Offline mock tests passed; the actual GitHub packaging run must confirm the fix.

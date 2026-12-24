@@ -55,7 +55,7 @@ title ID is unchanged: 000400000F5A7100.
    INSTALL.md to install it on the SD card.
 
 The build uses the official devkitPro Linux image and upstream MakeROM and
-bannertool release assets pinned to v0.19.0 and 1.2.3. It does not need your
+bannertool release assets pinned to v0.18.4 and 1.2.3 (MakeROM 0.19.0 has a minor-version bug). It does not need your
 Mac devkitPro installation or a local 3DSX, and does not include Nintendo
 firmware. GitHub Actions requires an account and available minutes. No
 GitHub files are published automatically by ChatGPT.

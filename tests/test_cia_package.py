@@ -52,6 +52,15 @@ with tempfile.TemporaryDirectory() as td:
     fake.write_bytes(mock_cia());assert mod.verify_cia(fake,v)==len(mock_cia())
     for bad in (mock_cia(0x0004001000020000),mock_cia(version=0),mock_cia(count=2),mock_cia()[:-1],b"bad"):
         fake.write_bytes(bad);rejects(lambda:mod.verify_cia(fake,v))
+    # Regression: 0.19.0 may discard a nonzero minor version. Refuse it.
+    if v[1]:
+        fake.write_bytes(mock_cia(version=v[0] << 10 | v[2]))
+        try:
+            mod.verify_cia(fake, v)
+        except ValueError as exc:
+            assert "CIA version mismatch" in str(exc) and "0.18.4" in str(exc)
+        else:
+            raise AssertionError("Wrong minor version was accepted")
     # Fake executable tools assert the wrapper passes only this project's files.
     banner=r/"mock-banner";maker=r/"mock-maker"
     banner.write_text("#!"+sys.executable+"\nimport sys,pathlib,wave\na=sys.argv; assert a[1]=='makebanner'\nwith wave.open(a[a.index('-a')+1],'rb') as f: assert not any(f.readframes(f.getnframes()))\npathlib.Path(a[a.index('-o')+1]).write_bytes(b'CBMD'+bytes(256))\n")
