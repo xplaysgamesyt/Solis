@@ -1,0 +1,64 @@
+/build/
+/.host-tests/
+/UltraOS.3dsx
+/UltraOS.smdh
+/UltraOS.elf
+/sd-card/3ds/UltraOS/*.3dsx
+/sd-card/ultraos/theme.txt
+.DS_Store
+
+local-backups/
+autoboot-preview/
+__pycache__/
+/build-recovery/
+/build-demo/
+/Solis*.3dsx
+/Solis*.elf
+/Solis*.smdh
+/Solis*.map
+
+# Local runtime data / media. Keep the included tracked original examples.
+/sd-card/solis/title-cache*/
+/sd-card/solis/installed-*.bin
+/sd-card/solis/movie-resume.bin*
+/sd-card/solis/*.log
+/sd-card/solis/*.txt
+/sd-card/ultraos/favourites.txt
+/sd-card/ultraos/recent.txt
+/sd-card/solis/backups/*
+!/sd-card/solis/backups/README.txt
+/sd-card/solis/files/*
+!/sd-card/solis/files/README.txt
+/sd-card/solis/covers/*
+!/sd-card/solis/covers/README.txt
+/sd-card/solis/thumbs/*
+!/sd-card/solis/thumbs/README.txt
+/sd-card/solis/backdrops/*
+!/sd-card/solis/backdrops/README.txt
+/sd-card/solis/store/*
+!/sd-card/solis/store/README.txt
+/sd-card/roms/*
+!/sd-card/roms/README.txt
+/sd-card/ultraos/media/photos/*
+!/sd-card/ultraos/media/photos/README.txt
+!/sd-card/ultraos/media/photos/UltraOS demo.uim
+!/sd-card/ultraos/media/photos/Solis demo.jpg
+/sd-card/ultraos/media/music/*
+!/sd-card/ultraos/media/music/README.txt
+!/sd-card/ultraos/media/music/Solis demo.mp3
+!/sd-card/ultraos/media/music/UltraOS demo.wav
+/sd-card/ultraos/media/movies/*
+!/sd-card/ultraos/media/movies/README.txt
+!/sd-card/ultraos/media/movies/UltraOS demo.uvm
+!/sd-card/ultraos/media/movies/UltraOS 30fps.mp4
+*.lst
+/sd-card/3ds/*
+!/sd-card/3ds/Solis/
+!/sd-card/3ds/Solis-Recovery/
+/sd-card/3ds/Solis/*
+!/sd-card/3ds/Solis/README.txt
+/sd-card/3ds/Solis-Recovery/*
+!/sd-card/3ds/Solis-Recovery/README.txt
+
+/Solis.cia
+/.solis-cia-*/

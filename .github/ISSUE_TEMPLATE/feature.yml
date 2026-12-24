@@ -1,0 +1,13 @@
+name: Feature proposal
+description: Suggest an original Solis feature
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What problem does the feature solve?
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: 2DS compatibility, controls, performance and testing considerations

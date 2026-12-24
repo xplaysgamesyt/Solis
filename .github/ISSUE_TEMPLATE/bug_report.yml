@@ -1,0 +1,33 @@
+name: Bug report
+description: Report a Solis launcher issue
+title: "[Bug] "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Solis version / console model
+      placeholder: 1.0.0 / original 2DS
+    validations:
+      required: true
+  - type: dropdown
+    id: entrypoint
+    attributes:
+      label: Launch method
+      options:
+        - Installed CIA
+        - Standard Homebrew Launcher
+        - Experimental Luma autoboot
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce, expected and actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant build errors or Solis boot log
+      description: Remove any personal paths and never attach keys, ROMs or saves.

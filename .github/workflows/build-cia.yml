@@ -1,0 +1,69 @@
+name: Build Solis CIA
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: solis-cia-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    name: Compile Nintendo 3DS application
+    runs-on: ubuntu-24.04
+    container: devkitpro/devkitarm:latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install 3DS portlibs
+        run: dkp-pacman -S --needed --noconfirm 3ds-zlib 3ds-libjpeg-turbo
+      - name: Compile ELF and SMDH (no 3DSX)
+        run: make -j2 package-inputs
+      - name: Validate native inputs
+        run: python3 tools/build_cia.py --check-inputs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: solis-native-inputs
+          path: |
+            Solis.elf
+            Solis.smdh
+          if-no-files-found: error
+          retention-days: 3
+
+  package:
+    name: Package verified CIA
+    needs: compile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: solis-native-inputs
+          path: .
+      - name: Fetch upstream packaging tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/fetch_ci_tools.py --output "$RUNNER_TEMP/solis-tools"
+      - name: Package and check the title
+        run: |
+          python3 tools/build_cia.py --makerom "$RUNNER_TEMP/solis-tools/makerom" --bannertool "$RUNNER_TEMP/solis-tools/bannertool"
+          python3 tools/build_cia.py --verify
+      - name: Prepare download
+        run: |
+          mkdir -p dist/solis/licenses
+          cp Solis.cia LICENSE THIRD_PARTY_NOTICES.md INSTALL.md dist/solis/
+          cp assets/OFL.txt dist/solis/licenses/DM-Sans-OFL.txt
+          cp include/third_party/minimp3/LICENSE dist/solis/licenses/minimp3-LICENSE.txt
+          (cd dist/solis && sha256sum Solis.cia > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Solis-1.0-CIA
+          path: dist/solis/
+          if-no-files-found: error
+          retention-days: 30

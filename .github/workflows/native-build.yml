@@ -1,0 +1,33 @@
+name: Native 3DS build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build native homebrew
+        run: make -j2 homebrew
+      - name: Validate CIA build inputs
+        run: python3 tools/build_cia.py --check-inputs
+      - name: Build recovery homebrew
+        run: make recovery
+      - name: Check output
+        run: test -s Solis.3dsx && test -s Solis-Recovery.3dsx
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Solis-native-build-inputs
+          path: |
+            Solis.3dsx
+            Solis.elf
+            Solis.smdh
+            packaging/solis.rsf
+            Solis-Recovery.3dsx
+            LICENSE
+            THIRD_PARTY_NOTICES.md
+            assets/OFL.txt
+            include/third_party/minimp3/LICENSE
+          if-no-files-found: error
